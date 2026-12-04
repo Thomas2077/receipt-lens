@@ -135,9 +135,6 @@ export default function ConfirmScreen() {
     setEditingCurrency(false);
   };
 
-  const keepItem =(id: string) =>
-    setDraft({ ...draft, items: items.map((i) => (i.id === id ? { ...i, maybeDuplicate: false } : i)) });
-
   const updateInfo = (info: ReceiptInfo) => {
     setDraft({ ...draft, ...info });
     setEditingInfo(false);
@@ -246,14 +243,6 @@ export default function ConfirmScreen() {
           {shown.map((item) => (
             <SwipeToDelete key={item.id} onDelete={() => removeItems([item.id])}>
               <ItemRow item={item} onPress={() => setEditing(item)} />
-              {item.maybeDuplicate ? (
-                <View style={styles.dupRow}>
-                  <Tag text="可能重复" icon="copy" />
-                  <View style={{ flex: 1 }} />
-                  <TextLink title="保留" onPress={() => keepItem(item.id)} />
-                  <TextLink title="删除" onPress={() => removeItems([item.id])} />
-                </View>
-              ) : null}
             </SwipeToDelete>
           ))}
           {rest.length > 0 ? (
@@ -358,9 +347,17 @@ function ItemRow({ item, onPress }: { item: ReceiptItem; onPress: () => void }) 
           {item.translatedName} · {unsure ? '不确定，点击修改' : item.category}
         </Text>
       </View>
-      <Mono size={15} weight="bold">
-        {yen(item.price)}
-      </Mono>
+      <View style={{ alignItems: 'flex-end', gap: 4 }}>
+        <Mono size={15} weight="bold">
+          {yen(item.price)}
+        </Mono>
+        {/* Tag 自带靠左对齐，包一层才能跟价格一起靠右。 */}
+        {item.maybeDuplicate ? (
+          <View>
+            <Tag text="可能重复" icon="copy" />
+          </View>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -408,7 +405,6 @@ const useStyles = makeStyles(({ palette }) => ({
     borderBottomColor: palette.divider,
   },
   unsure: { backgroundColor: palette.warningBg },
-  dupRow: { flexDirection: 'row', alignItems: 'center', gap: 20, paddingVertical: 8 },
   itemName: { fontSize: 15, color: palette.text },
   itemSub: { fontSize: 12, color: palette.secondary },
   addRow: {

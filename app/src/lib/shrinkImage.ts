@@ -4,7 +4,7 @@ import type { ImagePickerAsset } from 'expo-image-picker';
 const MAX_SIDE = 1568;
 
 /** 缩小到长边 1568 像素（Claude 看图的推荐上限），上传更快、更省钱。 */
-export async function shrinkImage(asset: ImagePickerAsset): Promise<{ uri: string; base64: string }> {
+export async function shrinkImage(asset: Pick<ImagePickerAsset, 'uri' | 'width' | 'height'>):Promise<{ uri: string; base64: string }> {
   const context = ImageManipulator.manipulate(asset.uri);
   if (Math.max(asset.width, asset.height) > MAX_SIDE) {
     context.resize(asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE });

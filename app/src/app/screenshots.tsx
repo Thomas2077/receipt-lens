@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView,Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingCat } from '@/components/LoadingCat';
 import { NavHeader, PrimaryButton, TextLink } from '@/components/ui';
@@ -9,20 +9,26 @@ import { currencyName } from '@/lib/currency';
 import { fetchRate } from '@/lib/exchangeRate';
 import { goBack } from '@/lib/nav';
 import { visionAvailable } from '@/lib/receiptVision';
-import { recognizeOrderScreenshots, type Shop } from '@/lib/screenshotVision';
+import { ocrAvailable, readText } from '@/lib/screenOcr';
+import { recognizeScreenshots } from '@/lib/screenshotVision';
+import { removeShot } from '@/lib/shots';
 import { shrinkImage } from '@/lib/shrinkImage';
 import { useStore } from '@/lib/store';
 import { makeStyles, useTheme } from '@/lib/useTheme';
 
-const SHOPS: readonly Shop[] = ['淘宝', '亚马逊'];
 const MAX_SHOTS = 8;
 
-/** 导入网购订单截图：可以一次选多张，识别后进入确认页。 */
+type Asset = { uri: string; width: number; height: number };
+
+/**
+ * 上传截图：订单、支付账单、小票截图都行，识别后进入确认页。
+ * 带 `shot` 参数时（快捷指令传进来的截图）直接开始识别。
+ */
 export default function ScreenshotsScreen() {
-  const { accent, setDraft, settings } = useStore();
+  const { setDraft, settings } = useStore();
   const { palette } = useTheme();
   const styles = useStyles();
-  const [shop, setShop] = useState<Shop>('淘宝');
+  const { shot } = useLocalSearchParams<{ shot?: string }>();
   const [rate, setRate] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +48,7 @@ export default function ScreenshotsScreen() {
   }, [settings.currency]);
 
   const cnyRate = Number(rate.replace(',', '.')) || 0;
-  const showRate = shop === '淘宝' && settings.currency !== 'CNY';
+  const showRate = settings.currency !== 'CNY';
 
   const pick = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -53,16 +59,25 @@ export default function ScreenshotsScreen() {
       quality: 0.9,
     });
     if (result.canceled || !result.assets.length) return;
+    await recognize(result.assets.slice(0, MAX_SHOTS), edited.current ? cnyRate : 0);
+  };
+
+  const recognize = async (assets: Asset[], manualRate: number) => {
     setError(null);
     setBusy(true);
     try {
       const images = [];
-      for (const asset of result.assets.slice(0, MAX_SHOTS)) images.push(await shrinkImage(asset));
-      const draft = await recognizeOrderScreenshots(
-        shop,
-        images.map((i) => i.base64),
+      const texts: string[] = [];
+      for (const asset of assets) {
+        // OCR 用原图，缩小后的图只用来预览和保存。
+        if (ocrAvailable) texts.push(await readText(asset.uri, settings.currency));
+        images.push(await shrinkImage(asset));
+      }
+      if (ocrAvailable && !texts.join('').trim()) throw new Error('截图里没识别到文字');
+      const draft = await recognizeScreenshots(
+        ocrAvailable ? { texts } : { images: images.map((i) => i.base64) },
         images[0].uri,
-        edited.current ? cnyRate : 0,
+        manualRate,
       );
       // 确认页放大查看时能翻到每一张。
       setDraft({ ...draft, previewUris: images.map((i) => i.uri) });
@@ -73,9 +88,21 @@ export default function ScreenshotsScreen() {
     }
   };
 
+  // 快捷指令传进来的截图：识别一次。失败了停在这一页显示原因。
+  const handled = useRef<string | null>(null);
+  const run = useRef(recognize);
+  useEffect(() => {
+    run.current = recognize;
+  });
+  useEffect(() => {
+    if (!shot || handled.current === shot) return;
+    handled.current = shot;
+    void run.current([{ uri: shot, width: 0, height: 0 }], 0).finally(() => removeShot(shot));
+  }, [shot]);
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <NavHeader title="导入网购截图" backIcon="x" onBack={goBack} />
+      <NavHeader title="上传截图"backIcon="x" onBack={goBack} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {/* 点空白处或往下拖，键盘就收起来。 */}
       <ScrollView
@@ -87,19 +114,6 @@ export default function ScreenshotsScreen() {
           <LoadingCat done={false} />
         ) : (
           <>
-            <View style={styles.row}>
-              {SHOPS.map((s) => (
-                <Pressable
-                  key={s}
-                  onPress={() => setShop(s)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: s === shop }}
-                  style={[styles.chip, s === shop ? { backgroundColor: accent, borderColor: accent } : null]}
-                >
-                  <Text style={{ color: s === shop ? palette.onAccent : palette.text, fontSize: 15 }}>{s}</Text>
-                </Pressable>
-              ))}
-            </View>
             {showRate ? (
               <View style={styles.row}>
                 <Text style={styles.hint}>1 元人民币 =</Text>
@@ -124,8 +138,16 @@ export default function ScreenshotsScreen() {
             ) : null}
             {showRate && live ? <Text style={styles.hint}>这是最新汇率。不改的话按下单当天的汇率换算</Text> : null}
             <Text style={styles.hint}>
-              按从上到下的顺序选择截图，最多 {MAX_SHOTS} 张。截图之间有重叠没关系，重复的商品会标出来让你删。
+              订单、支付账单、小票截图都可以，最多 {MAX_SHOTS} 张，按从上到下的顺序选。重叠的商品会标出来让你删。
             </Text>
+            <Text style={styles.hint}>
+              {ocrAvailable ? '文字在手机上识别，只把文字发给模型。' : '这个版本没有本地文字识别，会把图片发给模型。'}
+            </Text>
+            {ocrAvailable ? (
+              <Text style={styles.hint}>
+                背面双击记账：在「快捷指令」里新建「截屏」+「识别截图记账」，再到 设置 → 辅助功能 → 触控 → 轻点背面 → 轻点两下 里选它。
+              </Text>
+            ) : null}
             {!visionAvailable ? <Text style={styles.warn}>还没配置 Claude API Key，暂时不能识别截图</Text> : null}
             {error ? <Text style={styles.warn}>{error}</Text> : null}
           </>
@@ -133,7 +155,7 @@ export default function ScreenshotsScreen() {
       </ScrollView>
       {busy ? null : (
         <View style={styles.actions}>
-          <PrimaryButton title="选择截图" icon="image" onPress={pick} disabled={!visionAvailable} />
+          <PrimaryButton title="上传截图" icon="image" onPress={pick} disabled={!visionAvailable} />
         </View>
       )}
       </KeyboardAvoidingView>
@@ -145,15 +167,6 @@ const useStyles = makeStyles(({ palette }) => ({
   container: { flex: 1, backgroundColor: palette.background },
   center: { flexGrow: 1,alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: 32 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  chip: {
-    minHeight: 44,
-    paddingHorizontal: 24,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: palette.divider,
-    backgroundColor: palette.card,
-    justifyContent: 'center',
-  },
   input: {
     minWidth: 90,
     minHeight: 44,

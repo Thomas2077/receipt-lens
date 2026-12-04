@@ -37,7 +37,15 @@
         }
       ],
       "expo-sharing",
-      "expo-localization"
+      "expo-localization",
+      "./plugins/withShotIntent",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "用麦克风听你说话来记账",
+          "speechRecognitionPermission": "把你说的话转成文字来记账"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

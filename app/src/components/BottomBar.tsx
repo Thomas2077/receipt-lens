@@ -62,7 +62,7 @@ export function BottomBar({
             <Text style={[styles.scanLabel, { color: cat.fabFg }]}>扫小票</Text>
           </Pressable>
         </View>
-        {item('AI助手', 'message-square', false, onAssistant)}
+        {item('跟大饼聊','message-square', false, onAssistant)}
         {item('明细', 'list', tab === 'details', () => onTab('details'))}
       </View>
     </View>

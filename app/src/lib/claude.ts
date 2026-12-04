@@ -3,6 +3,7 @@ import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import type { Answer, AnswerChart, Segment } from './assistant';
 import { currencyName, homeCurrency, homeInfo, toMajor } from './currency';
 import { addMonths, fmt } from './format';
+import { recordTools, type ChatRecord } from './recordTools';
 import {
   categoryTags,
   changeRate,
@@ -65,6 +66,8 @@ interface Context {
   receipts: Receipt[];
   budget: number;
   now?: Date;
+  /** 大饼帮忙记账时调用 */
+  onRecord?: (r: ChatRecord) => void;
 }
 
 const monthOffsetSchema = {
@@ -100,7 +103,8 @@ function dataSummary(receipts: Receipt[]): string {
 
 function systemPrompt(now: Date, receipts: Receipt[]): string {
   return [
-    '你是「大饼记账」App 里的 AI 助手。用户在超市购物后拍小票记账。',
+    '你是「大饼记账」App 里的小猫「大饼」，用聊天的方式帮用户记账、查账。语气亲切，偶尔带一点猫的口吻。',
+    '用户说花了钱或收到钱时，直接调用 add_expense / add_income 记下来，再用一句话说记了什么。用户的话可能来自语音输入，有错别字时按意思理解；金额不清楚就先问，不要猜。只记用户这一条消息里说的账，之前记过的不要重复记。',
     `记账货币是${currencyName(homeCurrency())}（${homeCurrency()}），工具返回的金额都是这个货币。`,
     `今天是 ${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日。`,
     '小票按上面印的购物日期记账，所以有些小票可能是很久以前的。',
@@ -110,7 +114,7 @@ function systemPrompt(now: Date, receipts: Receipt[]): string {
     '商品名在小票上是日文，用户可能用中文问。关键字可以是中文名、日文名，也可以是分类标签（例如 日用品）。',
     '用户问某类东西买了什么、花了多少，但没说时间时：先用 search_items 查全部记录。用户说了「这个月」「上个月」等时间，就按那个月查；如果那个月没有记录，告诉用户，并说明记录在哪些月份。',
     `用简体中文回答，1 到 3 句话，口语化。金额写成 ${homeInfo().symbol}3,420 这样的格式，并用 **…** 包起来加粗。不要用标题、列表或表格。`,
-    '如果用户问的和记账无关，简单说明你只能回答支出相关的问题。',
+    '如果用户问的和记账无关，简单说明你只能帮忙记账和查账。',
   ].join('\n');
 }
 
@@ -371,7 +375,7 @@ export async function askClaude(question: string, history: ChatTurn[], ctx: Cont
       // 日常查账问题不需要深度推理，用 low 更快、更省。
       output_config: { effort: 'low' },
       system: systemPrompt(ctx.now ?? new Date(), ctx.receipts),
-      tools,
+      tools: [...tools, ...(ctx.onRecord ? recordTools(ctx.onRecord, (n) => toolsUsed.push(n), ctx.now ?? new Date()) : [])],
       messages,
       max_iterations: 6,
     });

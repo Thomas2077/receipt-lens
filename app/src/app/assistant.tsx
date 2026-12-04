@@ -12,7 +12,11 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CircleButton, HBar, NavHeader } from '@/components/ui';
+import { CatAvatar } from '@/components/Cat';
+import { HoldToTalk } from '@/components/HoldToTalk';
+import { CircleButton, HBar, NavHeader, TextLink } from '@/components/ui';
+import type { ChatRecord } from '@/lib/recordTools';
+import { itemsTotal } from '@/lib/types';
 import { ask, SUGGESTIONS, type Answer } from '@/lib/assistant';
 import { askClaude, claudeConfigured, type ChatTurn } from '@/lib/claude';
 import { yen } from '@/lib/format';
@@ -22,13 +26,42 @@ import { makeStyles, useTheme } from '@/lib/useTheme';
 
 type Message =
   | { id: number; role: 'user'; text: string }
-  | { id: number; role: 'assistant'; answer: Answer; question: string; note?: string };
+  | { id: number; role: 'assistant'; answer: Answer; question: string; note?: string; records: Saved[] };
+
+/** 大饼记下的一笔，留着它的 ID 好撤销。 */
+interface Saved {
+  id: string;
+  kind: 'expense' | 'income';
+  title: string;
+  amount: number;
+}
 
 const plainText = (a: Answer) => a.segments.map((s) => (typeof s === 'string' ? s : s.bold)).join('');
 
-/** 页面四：AI 助手。配置了 API Key 时用 Claude 回答，否则（或出错时）用本地规则版。 */
+/** 页面四：跟大饼对话，记账和查账。配置了 API Key 时用 Claude，否则（或出错时）用本地规则版（只能查账）。 */
 export default function AssistantScreen() {
-  const { receipts, settings, accent } = useStore();
+  const { receipts, settings, accent, saveDraft, saveIncome, deleteReceipt, deleteIncome } = useStore();
+  const [undone, setUndone] = useState<string[]>([]);
+
+  const save = (r: ChatRecord): Saved => {
+    if (r.kind === 'income') {
+      saveIncome(r.income);
+      return { id: r.income.id, kind: 'income', title: r.income.note || r.income.category, amount: r.income.amount };
+    }
+    const saved = saveDraft(r.draft, true);
+    return {
+      id: saved.id,
+      kind: 'expense',
+      title: saved.items.map((i) => i.originalName).join('、'),
+      amount: itemsTotal(saved.items),
+    };
+  };
+
+  const undo = (s: Saved) => {
+    if (s.kind === 'income') deleteIncome(s.id);
+    else deleteReceipt(s.id);
+    setUndone((u) => [...u, s.id]);
+  };
   const { palette } = useTheme();
   const styles = useStyles();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -46,23 +79,30 @@ export default function AssistantScreen() {
 
     let answer: Answer;
     let note: string | undefined;
+    const records: Saved[] = [];
     if (claudeConfigured) {
       setThinking(true);
       const history: ChatTurn[] = messages
         .filter((m): m is Extract<Message, { role: 'assistant' }> => m.role === 'assistant')
-        .map((m) => ({ question: m.question, answer: plainText(m.answer) }));
+        .map((m) => ({
+          question: m.question,
+          // 告诉模型哪些已经记过，免得重复记。
+          answer: plainText(m.answer) + m.records.map((r) => `（已记账：${r.title} ${yen(r.amount)}）`).join(''),
+        }));
       try {
-        answer = await askClaude(question, history, ctx);
+        answer = await askClaude(question, history, { ...ctx, onRecord: (r) => records.push(save(r)) });
       } catch (error) {
-        answer = ask(question, ctx);
-        note = `${error instanceof Error ? error.message : '出错了'}（下面是离线回答）`;
+        const reason = error instanceof Error ? error.message : '出错了';
+        // 已经记下了账再出错：只说明情况，不要换成离线回答。
+        answer = records.length ? { segments: ['记好了，在下面。'], tools: [] } : ask(question, ctx);
+        note = records.length ? reason : `${reason}（下面是离线回答，离线时不能记账）`;
       } finally {
         setThinking(false);
       }
     } else {
       answer = ask(question, ctx);
     }
-    setMessages((m) => [...m, { id: nextId.current++, role: 'assistant', answer, question, note }]);
+    setMessages((m) => [...m, { id: nextId.current++, role: 'assistant', answer, question, note, records }]);
   };
 
   const asked = new Set(messages.filter((m) => m.role === 'user').map((m) => (m as { text: string }).text));
@@ -70,7 +110,7 @@ export default function AssistantScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <NavHeader title="AI 助手" onBack={goBack} />
+      <NavHeader title="跟大饼对话" onBack={goBack} right={<CatAvatar size={36} />} />
       <View style={styles.divider} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
@@ -83,8 +123,9 @@ export default function AssistantScreen() {
           {messages.length === 0 ? (
             <View style={[styles.bubble, styles.aiBubble]}>
               <Text style={styles.aiText}>
-                你好！我可以帮你查这个月花了多少、哪家超市最常去、某样东西哪家最便宜、预算还剩多少。
-                {claudeConfigured ? '' : '\n（还没配置 Claude API Key，现在是离线回答）'}
+                喵～我是大饼，跟我说一声就能记账，比如「午饭花了 800」。也可以问我花了多少、预算还剩多少。{'\n'}
+                想说话的话，点键盘上的麦克风。
+                {claudeConfigured ? '' : '\n（还没配置 Claude API Key，现在只能离线查账）'}
               </Text>
             </View>
           ) : null}
@@ -97,13 +138,26 @@ export default function AssistantScreen() {
               <View key={m.id} style={{ gap: 6 }}>
                 {m.note ? <Text style={styles.note}>{m.note}</Text> : null}
                 <AssistantMessage answer={m.answer} accent={accent} />
+                {m.records.map((r) => (
+                  <View key={r.id} style={[styles.chart, styles.record]}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.chartTitle}>
+                        {undone.includes(r.id) ? '已撤销' : r.kind === 'income' ? '已记收入' : '已记支出'}
+                      </Text>
+                      <Text style={styles.chartLabelWide} numberOfLines={2}>
+                        {r.title} · {yen(r.amount)}
+                      </Text>
+                    </View>
+                    {undone.includes(r.id) ? null : <TextLink title="撤销" onPress={() => undo(r)} />}
+                  </View>
+                ))}
               </View>
             ),
           )}
           {thinking ? (
             <View style={[styles.bubble, styles.aiBubble, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
               <ActivityIndicator size="small" color={accent} />
-              <Text style={{ color: palette.secondary, fontSize: 14 }}>正在查你的账本…</Text>
+              <Text style={{ color: palette.secondary, fontSize: 14 }}>大饼在翻账本…</Text>
             </View>
           ) : null}
           <View style={{ flex: 1 }} />
@@ -115,11 +169,12 @@ export default function AssistantScreen() {
             ))}
           </View>
         </ScrollView>
+        <HoldToTalk onText={send} disabled={thinking} />
         <View style={styles.inputBar}>
           <TextInput
             value={input}
             onChangeText={setInput}
-            placeholder="问问你的支出…"
+            placeholder="跟大饼说点什么…"
             placeholderTextColor={palette.muted}
             style={styles.input}
             returnKeyType="send"
@@ -187,6 +242,8 @@ const useStyles = makeStyles(({ palette, mono, monoScale }) => ({
     gap: 10,
   },
   chartTitle: { fontSize: 12, color: palette.secondary },
+  record: { flexDirection: 'row', alignItems: 'center', maxWidth: '86%' },
+  chartLabelWide: { fontSize: 14, color: palette.text },
   note: { fontSize: 12, color: palette.warning, alignSelf: 'flex-start' },
   chartRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   chartLabel: { width: 72, fontSize: 13, color: palette.text },

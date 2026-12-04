@@ -97,7 +97,7 @@ export default function ScanScreen() {
         <View style={styles.actions}>
           {Platform.OS !== 'web' ? <PrimaryButton title="拍照" icon="camera" onPress={takePhoto} /> : null}
           <SecondaryButton title="从相册选择" icon="image" onPress={pickPhoto} />
-          <SecondaryButton title="导入淘宝 / 亚马逊截图" icon="shopping-bag" onPress={() => router.replace('/screenshots')} />
+          <SecondaryButton title="上传截图" icon="upload" onPress={() => router.replace('/screenshots')} />
           <View style={{ alignItems: 'center' }}>
             <TextLink title="不拍照，手动记一笔" onPress={() => manualEntry(null)} />
           </View>

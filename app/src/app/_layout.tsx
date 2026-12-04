@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Svg, { Defs, Path, Pattern, Rect } from 'react-native-svg';
+import { ShotWatcher } from '@/components/ShotWatcher';
 import { StoreProvider, useStore } from '@/lib/store';
 
 /** 赛博风格：整屏叠一层很淡的青色网格（设计稿的背景），不挡点击。 */
@@ -61,7 +62,8 @@ function Navigator() {
         <Stack.Screen name="stats" />
         <Stack.Screen name="duplicates" />
       </Stack>
-      {theme.neon ? <GridOverlay /> : null}
+      <ShotWatcher />
+      {theme.neon ?<GridOverlay /> : null}
     </View>
   );
 }
