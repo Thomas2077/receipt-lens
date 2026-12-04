@@ -16,6 +16,15 @@ private struct Message: Identifiable {
     var records: [Saved] = []
 }
 
+private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { p in
+            p.move(to: CGPoint(x: 0, y: rect.midY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        }
+    }
+}
+
 /// 跟大饼对话：记账和查账。
 struct AssistantView: View {
     @Environment(Store.self) private var store
@@ -34,17 +43,23 @@ struct AssistantView: View {
                     bubble("喵～我是大饼，跟我说一声就能记账，比如「午饭花了 800」。也可以问我花了多少、预算还剩多少。"
                            + (LLM.configured ? "" : "\n（还没配置模型 API Key，现在只能离线查账）"))
                     ForEach(messages) { m in
-                        Text(m.question)
-                            .padding(12)
-                            .foregroundStyle(theme.background)
-                            .background(theme.accent, in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18, bottomTrailingRadius: 6, topTrailingRadius: 18))
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        HStack(alignment: .top, spacing: 8) {
+                            Spacer(minLength: 48)
+                            Text(m.question)
+                                .padding(12)
+                                .foregroundStyle(theme.background)
+                                .background(theme.accent, in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 6))
+                            BatongAvatar()
+                        }
+                        ForEach(m.records) { r in
+                            record(r)
+                            YarnRoll()
+                        }
                         if let note = m.note { Text(note).font(.caption).foregroundStyle(theme.warning) }
                         if let answer = m.answer {
                             bubble(answer.text)
                             if !answer.bars.isEmpty { chart(answer) }
                         }
-                        ForEach(m.records) { record($0) }
                     }
                     if thinking { ProgressView() }
                     Color.clear.frame(height: 1).id("end")
@@ -113,9 +128,13 @@ struct AssistantView: View {
     }
 
     private func bubble(_ text: String) -> some View {
-        Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
-            .padding(12)
-            .background(store.theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 6, bottomTrailingRadius: 18, topTrailingRadius: 18))
+        HStack(alignment: .top, spacing: 8) {
+            CatAvatar(size: 40)
+            Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
+                .padding(12)
+                .background(store.theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 18, bottomTrailingRadius: 18, topTrailingRadius: 18))
+            Spacer(minLength: 24)
+        }
     }
 
     private func chart(_ answer: Answer) -> some View {
@@ -128,22 +147,92 @@ struct AssistantView: View {
         }
     }
 
+    /// 记账卡片：猫耳、爪印章、小票撕口。
     private func record(_ r: Saved) -> some View {
-        Card {
-            HStack {
-                VStack(alignment: .leading) {
-                    Text(undone.contains(r.id) ? "已撤销" : r.isIncome ? "记了一笔收入" : "记了一笔支出").font(.caption)
-                    Text(r.title).lineLimit(1).strikethrough(undone.contains(r.id))
-                }
-                Spacer()
-                Amount(value: r.amount)
-                if !undone.contains(r.id) {
-                    Button("撤销") {
-                        if r.isIncome { store.deleteIncome(r.id) } else { store.deleteReceipt(r.id) }
-                        undone.insert(r.id)
+        let theme = store.theme
+        let gone = undone.contains(r.id)
+        let receipt = r.isIncome ? nil : store.receipts.first { $0.id == r.id }
+        let income = r.isIncome ? store.incomes.first { $0.id == r.id } : nil
+        let category = receipt?.items.first?.category ?? income?.category ?? "其他"
+        let date = receipt?.date ?? income?.date
+        return HStack(alignment: .top, spacing: 8) {
+            CatAvatar(size: 40)
+            VStack(alignment: .leading, spacing: 8) {
+                Card {
+                    HStack {
+                        Text("\(date.map { Fmt.monthDay($0) + " · " } ?? "")\(r.isIncome ? "收入" : "支出")")
+                            .font(.caption).foregroundStyle(theme.secondary)
+                        Spacer()
+                        Label { Text(gone ? "已撤销" : "记好啦") } icon: { Paw(size: 13, color: theme.warning) }
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(theme.warning)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .overlay(Capsule().stroke(theme.warning, lineWidth: 1.5))
+                            .rotationEffect(.degrees(-8))
+                    }
+                    Line()
+                        .stroke(theme.divider, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                        .frame(height: 2)
+                    HStack(spacing: 10) {
+                        Image(systemName: Self.icon(category))
+                            .foregroundStyle(theme.accent)
+                            .frame(width: 38, height: 38)
+                            .background(theme.accent.opacity(0.12), in: .circle)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.title).font(.system(size: 15, weight: .bold)).lineLimit(1).strikethrough(gone)
+                            Text(category).font(.caption).foregroundStyle(theme.secondary)
+                        }
+                        Spacer()
+                        Amount(value: r.amount, size: 18)
                     }
                 }
+                .overlay(alignment: .top) { CatEars().scaleEffect(0.7, anchor: .bottom).offset(y: -28) }
+                .padding(.top, 20)
+                if !gone {
+                    HStack {
+                        if let receipt, receipt.items.count == 1 {
+                            Menu {
+                                ForEach(allCategories, id: \.self) { c in Button(c) { recategorize(receipt, c) } }
+                            } label: { pill("改分类") }
+                        }
+                        Button {
+                            if r.isIncome { store.deleteIncome(r.id) } else { store.deleteReceipt(r.id) }
+                            undone.insert(r.id)
+                        } label: { pill("撤销") }
+                    }
+                    .buttonStyle(.plain)
+                }
             }
+        }
+    }
+
+    private func pill(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: 13))
+            .foregroundStyle(store.theme.text)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 34)
+            .background(store.theme.card, in: .capsule)
+            .overlay(Capsule().stroke(store.theme.divider))
+    }
+
+    private func recategorize(_ receipt: ReceiptData, _ category: String) {
+        var next = receipt
+        next.items[0].category = category
+        store.save(next, confirmed: next.isConfirmed)
+    }
+
+    private static func icon(_ category: String) -> String {
+        switch category {
+        case "日用品": "basket"
+        case "交通": "tram.fill"
+        case "服装": "tshirt"
+        case "外食", "主食": "fork.knife"
+        case "饮料", "乳制品": "cup.and.saucer"
+        case "零食": "birthday.cake"
+        case "肉类", "蛋", "蔬菜", "豆制品", "海鲜", "调味料": "carrot"
+        default: "yensign.circle"
         }
     }
 
