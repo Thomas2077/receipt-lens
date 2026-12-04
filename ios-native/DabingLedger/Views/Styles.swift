@@ -99,6 +99,40 @@ extension View {
     }
 }
 
+/// 向左一划删除一行（用在不是 List 的卡片里）。
+struct SwipeToDelete<Content: View>: View {
+    @Environment(Store.self) private var store
+    var delete: () -> Void
+    @ViewBuilder var content: Content
+    @State private var offset: CGFloat = 0
+
+    var body: some View {
+        content
+            .background(store.theme.card)
+            .offset(x: offset)
+            .background(alignment: .trailing) {
+                if offset < 0 {
+                    store.theme.warning.overlay(alignment: .trailing) {
+                        Text("删除").bold().foregroundStyle(.white).padding(.trailing, 24)
+                    }
+                }
+            }
+            .clipped()
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 20)
+                    .onChanged { g in
+                        // 只接管明显的向左横划，上下滚动照常。
+                        if abs(g.translation.width) > abs(g.translation.height) * 1.5 { offset = min(0, g.translation.width) }
+                    }
+                    .onEnded { _ in
+                        if offset < -96 { delete() }
+                        withAnimation { offset = 0 }
+                    }
+            )
+            .accessibilityAction(named: "删除", delete)
+    }
+}
+
 /// 胶囊形分段选择。
 struct PillPicker: View {
     @Environment(Store.self) private var store

@@ -31,72 +31,125 @@ struct ConfirmView: View {
         let shown = collapse ? items.enumerated().filter { $0.offset < 5 || $0.element.isUncertain || $0.element.maybeDuplicate == true }.map(\.element) : items
         let hidden = items.count - shown.count
 
-        List {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                // 点照片放大看，点右边的文字改小票信息。
                 HStack(spacing: 14) {
                     thumbnail
                     Button { editingInfo = true } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Label(receipt.store.isEmpty ? "点这里填写店铺" : receipt.store, systemImage: "pencil").font(.headline)
-                            Text("\(Fmt.full(receipt.date)) · \(receipt.paymentMethod)").font(.caption).foregroundStyle(theme.secondary)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Text(receipt.store.isEmpty ? "点这里填写店铺" : receipt.store)
+                                    .font(.system(size: 19, weight: .bold)).lineLimit(1)
+                                    .foregroundStyle(receipt.store.isEmpty ? theme.secondary : theme.text)
+                                Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(theme.secondary)
+                            }
+                            Text("\(Fmt.full(receipt.date)) · \(receipt.paymentMethod)").font(.system(size: 13)).foregroundStyle(theme.secondary)
                             if !items.isEmpty && receipt.printedTotal > 0 {
-                                Text(receipt.totalMatches ? "✓ 合计与小票一致"
-                                     : "小票合计 \(Money.format(receipt.printedTotal))，相差 \(Money.format(abs(receipt.printedTotal - receipt.total)))")
-                                    .font(.caption).foregroundStyle(receipt.totalMatches ? theme.income : theme.warning)
+                                Tag(text: receipt.totalMatches ? "✓ 合计与小票一致"
+                                    : "小票合计 \(Money.format(receipt.printedTotal))，相差 \(Money.format(abs(receipt.printedTotal - receipt.total)))",
+                                    good: receipt.totalMatches)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                 }
                 if !receipt.date.sameMonth(Date()) {
-                    notice("这是 \(Fmt.yearMonth(receipt.date)) 的小票，会记在那个月，不算进本月支出。")
+                    notice("这是 \(Fmt.yearMonth(receipt.date)) 的小票，会记在那个月，不算进本月支出。日期不对的话点上面修改。")
                 }
                 if !overlaps.isEmpty {
                     HStack {
                         notice("有 \(overlaps.count) 件可能是截图重叠造成的重复，向左划删除")
                         Spacer()
-                        Button("全部删除") { remove(Set(overlaps.map(\.id))) }.buttonStyle(.borderless)
+                        link("全部删除") { remove(Set(overlaps.map(\.id))) }
                     }
                 }
                 HStack {
                     Text("小票币种：\(Money.name(receipt.fx?.code ?? store.currency))\(foreign.map { "（汇率 \($0.rate)）" } ?? "")")
-                        .font(.caption)
+                        .font(.system(size: 13)).foregroundStyle(theme.secondary)
                     Spacer()
-                    Button("修改") { editingCurrency = true }.buttonStyle(.borderless)
+                    link("修改") { editingCurrency = true }
                 }
-            }
-            .listRowBackground(theme.card)
 
-            Section {
-                if items.isEmpty { Text("还没有商品，点下面的「添加商品」").foregroundStyle(theme.secondary) }
-                ForEach(shown) { item in
-                    Button { editingItem = item } label: { ItemLine(item: item) }
+                // 商品放在一张卡片里，行与行之间有分隔线。
+                VStack(spacing: 0) {
+                    if items.isEmpty {
+                        VStack(spacing: 6) {
+                            Text("还没有商品").font(.system(size: 15, weight: .semibold))
+                            Text("点下面的「添加商品」，一件一件记下来").font(.system(size: 13)).foregroundStyle(theme.secondary)
+                        }
+                        .padding(.vertical, 20)
+                    }
+                    ForEach(shown) { item in
+                        SwipeToDelete(delete: { remove([item.id]) }) {
+                            ItemLine(item: item)
+                                .padding(.horizontal, 16)
+                                .frame(minHeight: 60)
+                                .background(item.isUncertain ? theme.warning.opacity(0.1) : .clear)
+                                .contentShape(.rect)
+                                .onTapGesture { editingItem = item }
+                                .accessibilityAddTraits(.isButton)
+                        }
+                        Divider().overlay(theme.divider)
+                    }
+                    if hidden > 0 {
+                        let rest = items.filter { item in !shown.contains { $0.id == item.id } }
+                        Button { expanded = true } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("…其他 \(hidden) 件").font(.system(size: 15))
+                                    Text("展开查看全部").font(.system(size: 12)).foregroundStyle(theme.secondary)
+                                }
+                                Spacer()
+                                Amount(value: rest.reduce(0) { $0 + $1.price })
+                            }
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 60)
+                            .contentShape(.rect)
+                        }
                         .buttonStyle(.plain)
-                        .swipeActions { Button("删除", role: .destructive) { remove([item.id]) } }
+                        Divider().overlay(theme.divider)
+                    }
+                    Button { editingItem = ReceiptItem(originalName: "", translatedName: "", price: 0) } label: {
+                        Label("添加商品", systemImage: "plus")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(theme.accent)
+                            .frame(maxWidth: .infinity, minHeight: 48)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    Divider().overlay(theme.divider)
+                    HStack {
+                        Text("合计（\(receipt.count) 件）").font(.system(size: 16, weight: .bold))
+                        Spacer()
+                        Amount(value: receipt.total, size: 16)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 60)
                 }
-                if hidden > 0 { Button("…展开其他 \(hidden) 件") { expanded = true } }
-                Button("添加商品", systemImage: "plus") { editingItem = ReceiptItem(originalName: "", translatedName: "", price: 0) }
-                HStack {
-                    Text("合计（\(receipt.count) 件）").bold()
-                    Spacer()
-                    Amount(value: receipt.total, size: 16)
-                }
+                .padding(.vertical, 4)
+                .background(theme.card)
+                .clipShape(.rect(cornerRadius: 20))
+                .overlay(RoundedRectangle(cornerRadius: 20).stroke(theme.divider))
+
                 if let removed {
                     HStack {
-                        Text("已删除 \(removed.count - items.count) 件").font(.caption)
+                        Text("已删除 \(removed.count - items.count) 件").font(.system(size: 13)).foregroundStyle(theme.secondary)
                         Spacer()
-                        Button("撤销") {
+                        link("撤销") {
                             draft.receipt.items = removed
                             self.removed = nil
                         }
-                        .buttonStyle(.borderless)
                     }
                 }
                 if receipt.uncertainCount > 0 { notice("有 \(receipt.uncertainCount) 项识别不确定，点一下就能修改") }
             }
-            .listRowBackground(theme.card)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
         }
-        .themed(theme)
+        .background(theme.background.ignoresSafeArea())
         .navigationTitle(draft.isEdit ? "修改小票" : "确认识别结果")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -169,8 +222,10 @@ struct ConfirmView: View {
                     Image(systemName: "doc.text").font(.title)
                 }
             }
-            .frame(width: 70, height: 92)
-            .clipShape(.rect(cornerRadius: 10))
+            .frame(width: 84, height: 110)
+            .background(store.theme.card)
+            .clipShape(.rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(store.theme.divider))
             .overlay(alignment: .bottomTrailing) {
                 if !photos.isEmpty {
                     Image(systemName: "plus.magnifyingglass").font(.caption).foregroundStyle(.white)
@@ -184,6 +239,13 @@ struct ConfirmView: View {
 
     private func notice(_ text: String) -> some View {
         Text(text).font(.caption).foregroundStyle(store.theme.warning)
+    }
+
+    private func link(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(store.theme.accent)
+            .frame(minHeight: 32)
     }
 
     private func remove(_ ids: Set<String>) {
@@ -377,40 +439,108 @@ private struct CurrencyEditor: View {
 }
 
 private struct DuplicateSheet: View {
+    @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     var incoming: ReceiptData
     var candidates: [ReceiptData]
     var merge: (String, String) -> Void
     var keepBoth: () -> Void
-    @State private var target = ""
+    @State private var targetID = ""
     @State private var name = ""
 
+    private var storeOptions: [String] {
+        var seen = Set<String>()
+        return ([incoming.store] + candidates.map(\.store)).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
     var body: some View {
-        NavigationStack {
-            Form {
-                Text("结账时间（精确到秒）和金额都和已有的小票一样，可能是同一张小票拍了两次。")
-                Picker("已有记录", selection: $target) {
-                    ForEach(candidates) { Text("\($0.store) · \($0.count) 件 · \(Money.format($0.total))").tag($0.id) }
-                }
-                .pickerStyle(.inline)
-                LabeledContent("新小票", value: "\(incoming.store) · \(incoming.count) 件 · \(Money.format(incoming.total))")
-                Section("合并后用哪个店名") { TextField("店名", text: $name) }
-                Button("合并（替换旧记录）") {
-                    dismiss()
-                    merge(target, name)
+        let theme = store.theme
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("发现可能重复的小票").font(.system(size: 17, weight: .bold))
+                Text("结账时间（精确到秒）和金额都和已有的小票一样，可能是同一张小票拍了两次。店名不一样可能只是识别错了。")
+                    .font(.system(size: 14)).foregroundStyle(theme.secondary)
+
+                if let target = candidates.first(where: { $0.id == targetID }) ?? candidates.first {
+                    if candidates.count > 1 {
+                        Labeled("同一秒有 \(candidates.count) 张已有小票，选要合并的那张：") {
+                            ForEach(candidates) { c in option(c, active: c.id == target.id) }
+                        }
+                    }
+                    HStack(alignment: .top, spacing: 10) {
+                        summary("已有记录", target)
+                        summary("新小票", incoming, highlight: true)
+                    }
+                    Labeled("合并后用哪个店名") {
+                        Chips(options: storeOptions.map(chipTitle), selected: { $0 == chipTitle(name) }) { title in
+                            name = storeOptions.first { chipTitle($0) == title } ?? name
+                        }
+                        TextField("店名", text: $name).fieldBox(theme)
+                    }
+                    Button("合并（替换旧记录）", systemImage: "arrow.triangle.merge") {
+                        dismiss()
+                        merge(target.id, name)
+                    }
+                    .buttonStyle(BigButtonStyle(theme: theme, filled: true))
                 }
                 Button("保留两张") {
                     dismiss()
                     keepBoth()
                 }
+                .buttonStyle(BigButtonStyle(theme: theme))
+                Button("取消（这张先不保存）") { dismiss() }
+                    .font(.system(size: 14, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .navigationTitle("发现可能重复的小票")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } } }
-            .onAppear {
-                target = candidates.first?.id ?? ""
-                name = incoming.store.isEmpty ? candidates.first?.store ?? "" : incoming.store
-            }
+            .padding(20)
         }
+        .keyboardDone()
+        .foregroundStyle(theme.text)
+        .background(theme.background.ignoresSafeArea())
+        .presentationDragIndicator(.visible)
+        .onAppear {
+            targetID = candidates.first?.id ?? ""
+            name = incoming.store.isEmpty ? candidates.first?.store ?? "" : incoming.store
+        }
+    }
+
+    private func chipTitle(_ storeName: String) -> String {
+        storeName == incoming.store ? "新：\(storeName)" : "旧：\(storeName)"
+    }
+
+    private func option(_ c: ReceiptData, active: Bool) -> some View {
+        let theme = store.theme
+        return Button { targetID = c.id } label: {
+            HStack(spacing: 10) {
+                Image(systemName: active ? "checkmark.circle" : "circle")
+                    .foregroundStyle(active ? theme.accent : theme.secondary)
+                Text("\(c.store) · \(c.count) 件").lineLimit(1)
+                Spacer()
+                Text(Money.format(c.total))
+            }
+            .font(.system(size: 14))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(theme.card, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(active ? theme.accent : theme.divider, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+
+    private func summary(_ title: String, _ r: ReceiptData, highlight: Bool = false) -> some View {
+        let theme = store.theme
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 12)).foregroundStyle(theme.secondary)
+            Text(r.store.isEmpty ? "（没有店名）" : r.store).font(.system(size: 15, weight: .bold)).lineLimit(2)
+            Text(Fmt.fullSec(r.date)).font(.system(size: 12)).foregroundStyle(theme.secondary)
+            Text(Money.format(r.total)).font(theme.number(17))
+            Text("\(r.count) 件商品").font(.system(size: 12)).foregroundStyle(theme.secondary)
+            if r.mergeBackup != nil { Tag(text: "已合并", good: true) }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(theme.card, in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(highlight ? theme.accent : theme.divider, lineWidth: 1.5))
     }
 }
