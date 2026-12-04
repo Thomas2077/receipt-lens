@@ -8,7 +8,7 @@ import SwiftUI
         Theme.registerFonts()
         // 打不开数据库时宁可停下，也不要悄悄用空库覆盖。
         let container = try! ModelContainer(for: ReceiptRecord.self, IncomeRecord.self, IgnoredPair.self)
-        _store = State(initialValue: Store(context: container.mainContext))
+        _store = State(initialValue: Store(container: container))
     }
 
     var body: some Scene {

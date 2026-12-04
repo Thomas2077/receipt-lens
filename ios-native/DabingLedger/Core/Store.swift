@@ -31,7 +31,9 @@ enum Images {
 
 /// 唯一的数据入口：SwiftData 存储，内存里放值类型给界面用。
 @Observable @MainActor final class Store {
-    @ObservationIgnored private let context: ModelContext
+    // 必须一直持有容器：context 不会替我们留住它，容器一释放，下次读写就崩溃。
+    @ObservationIgnored private let container: ModelContainer
+    private var context: ModelContext { container.mainContext }
     private(set) var receipts: [ReceiptData] = []
     private(set) var incomes: [IncomeData] = []
     private(set) var ignored: Set<String> = []
@@ -47,8 +49,8 @@ enum Images {
     }
     @ObservationIgnored private let defaults = UserDefaults.standard
 
-    init(context: ModelContext) {
-        self.context = context
+    init(container: ModelContainer) {
+        self.container = container
         let saved = UserDefaults.standard.string(forKey: "currency")
         let code = saved ?? Money.device
         currency = code
