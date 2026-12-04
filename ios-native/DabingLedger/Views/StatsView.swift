@@ -40,10 +40,30 @@ struct StatsView: View {
         let total = rows.reduce(0) { $0 + $1.value }
         let prevTotal = rows.reduce(0) { $0 + $1.prev }
         let active = rows.first { $0.group == group }
+        let income = Stats.incomes(store.incomes, in: month).reduce(0) { $0 + $1.amount }
+        let prevIncome = Stats.incomes(store.incomes, in: month.addingMonths(-1))
+            .filter { !samePeriod || $0.date.dayNumber <= Date().dayNumber }
+            .reduce(0) { $0 + $1.amount }
+        let prevTitle = samePeriod ? "上月同期" : "上月"
 
         MonthStepper(label: Fmt.yearMonth(month)) {
             month = month.addingMonths($0)
             group = nil
+        }
+        Card {
+            Grid(alignment: .trailing, horizontalSpacing: 12, verticalSpacing: 10) {
+                GridRow {
+                    Text("月度报表").font(.headline).gridColumnAlignment(.leading)
+                    Text("本月")
+                    Text(prevTitle)
+                    Text("变化")
+                }
+                .font(.caption)
+                reportRow("支出", total, prevTotal, upIsBad: true)
+                reportRow("收入", income, prevIncome, upIsBad: false)
+                reportRow("结余", income - total, prevIncome - prevTotal, upIsBad: false)
+            }
+            .frame(maxWidth: .infinity)
         }
         Card {
             Chart(rows.filter { $0.value > 0 }) { row in
@@ -70,13 +90,25 @@ struct StatsView: View {
                 }
             }
             .frame(height: 220)
-            HStack {
-                Text("比\(samePeriod ? "上月同期" : "上月")（\(Money.format(prevTotal))）").font(.caption)
-                Spacer()
-                change(prevTotal > 0 ? Double(total - prevTotal) / Double(prevTotal) : nil)
+        }
+        if !rows.isEmpty {
+            Card {
+                Text("分类对比：本月和\(prevTitle)").font(.caption)
+                Chart {
+                    ForEach(rows) { row in
+                        BarMark(x: .value("分类", row.group), y: .value("金额", Money.major(row.prev)))
+                            .foregroundStyle(by: .value("月份", prevTitle))
+                            .position(by: .value("月份", prevTitle))
+                        BarMark(x: .value("分类", row.group), y: .value("金额", Money.major(row.value)))
+                            .foregroundStyle(by: .value("月份", "本月"))
+                            .position(by: .value("月份", "本月"))
+                    }
+                }
+                .chartForegroundStyleScale([prevTitle: store.theme.secondary.opacity(0.4), "本月": store.theme.accent])
+                .frame(height: 180)
             }
         }
-        rowList(rows) { group = group == $0 ? nil : $0 }
+        rowList(rows, previous: prevTitle) { group = group == $0 ? nil : $0 }
         if let group {
             let items = current.flatMap { r in r.items.filter { groupOf($0.category) == group }.map { (r, $0) } }
             SectionTitle("\(group)明细（\(items.count) 件）")
@@ -150,7 +182,23 @@ struct StatsView: View {
         }
     }
 
-    @ViewBuilder private func rowList(_ rows: [GroupRow], tap: @escaping (String) -> Void) -> some View {
+    private func reportRow(_ title: String, _ now: Int, _ before: Int, upIsBad: Bool) -> some View {
+        GridRow {
+            Text(title).font(.subheadline)
+            Amount(value: now, size: 15)
+            Amount(value: before, size: 13, color: store.theme.secondary)
+            // 上月是 0 或负数时百分比没有意义。
+            if before > 0 {
+                let rate = Double(now - before) / Double(before)
+                Text(percent(rate)).font(.caption.bold())
+                    .foregroundStyle((rate > 0) == upIsBad ? store.theme.warning : store.theme.income)
+            } else {
+                Text("—").font(.caption).foregroundStyle(store.theme.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder private func rowList(_ rows: [GroupRow], previous: String = "上一年", tap: @escaping (String) -> Void) -> some View {
         if rows.isEmpty {
             Text("还没有支出").foregroundStyle(store.theme.secondary)
         } else {
@@ -164,7 +212,14 @@ struct StatsView: View {
                             Spacer()
                             VStack(alignment: .trailing) {
                                 Amount(value: row.value, size: 14)
-                                if row.prev == 0 { Text("新增").font(.caption) } else { change(row.change) }
+                                if row.prev == 0 {
+                                    Text("新增").font(.caption)
+                                } else {
+                                    HStack(spacing: 4) {
+                                        Text("\(previous) \(Money.format(row.prev))").font(.caption).foregroundStyle(store.theme.secondary)
+                                        change(row.change)
+                                    }
+                                }
                             }
                         }
                         .contentShape(.rect)

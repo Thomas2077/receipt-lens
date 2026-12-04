@@ -121,7 +121,7 @@ struct RootView: View {
     private var bottomBar: some View {
         HStack {
             item("首页", "house", tab == 0) { tab = 0 }
-            item("价格", "chart.line.uptrend.xyaxis", tab == 1) { tab = 1 }
+            item("明细", "list.bullet", tab == 2) { tab = 2 }
             Button { flow = .scan } label: {
                 VStack(spacing: 2) {
                     Paw(size: 26, color: store.cyber ? store.theme.background : .white)
@@ -137,7 +137,7 @@ struct RootView: View {
             .padding(.bottom, -20)
             .frame(maxWidth: .infinity)
             item("跟大饼聊", "message", false) { chatting = true }
-            item("明细", "list.bullet", tab == 2) { tab = 2 }
+            item("价格", "chart.line.uptrend.xyaxis", tab == 1) { tab = 1 }
         }
         .padding(.top, 6)
         // 分隔线放在背景层，不能压在扫小票按钮上。
