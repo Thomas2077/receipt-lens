@@ -17,7 +17,7 @@ enum ChatRecord {
     case income(IncomeData)
 }
 
-/// 大饼：Claude 决定调用哪个工具，工具在手机上算，模型只拿到结果。
+/// 大饼：模型决定调用哪个工具，工具在手机上算，模型只拿到结果。
 @MainActor struct Assistant {
     let receipts: [ReceiptData]
     let budget: Int
@@ -158,7 +158,7 @@ enum ChatRecord {
         messages.append(["role": "user", "content": question])
         var answer = Answer(text: "")
         for _ in 0..<6 {
-            let response = try await Claude.send([
+            let response = try await LLM.send([
                 "max_tokens": 8000, "output_config": ["effort": "low"],
                 "system": system, "tools": tools, "messages": messages,
             ])

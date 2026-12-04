@@ -32,7 +32,7 @@ struct AssistantView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     bubble("喵～我是大饼，跟我说一声就能记账，比如「午饭花了 800」。也可以问我花了多少、预算还剩多少。"
-                           + (Claude.configured ? "" : "\n（还没配置 Claude API Key，现在只能离线查账）"))
+                           + (LLM.configured ? "" : "\n（还没配置模型 API Key，现在只能离线查账）"))
                     ForEach(messages) { m in
                         Text(m.question)
                             .padding(12)
@@ -171,7 +171,7 @@ struct AssistantView: View {
             }
         }
         Task {
-            if !Claude.configured {
+            if !LLM.configured {
                 messages[index].answer = assistant.offline(question)
             } else {
                 do {

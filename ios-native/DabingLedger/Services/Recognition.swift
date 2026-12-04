@@ -154,7 +154,7 @@ enum Recognition {
         - 看不清不要瞎编，confidence 写低一些。
         - 不是小票时 is_receipt 写 false，items 写空数组。
         """
-        let r = try await Claude.extract(
+        let r = try await LLM.extract(
             tool: ["name": "record_receipt", "description": "记录小票内容", "strict": true, "input_schema": object(properties)],
             content: [
                 ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]],
@@ -189,7 +189,7 @@ enum Recognition {
         """
         let content: [JSON] = texts.enumerated().map { ["type": "text", "text": "第 \($0.offset + 1) 张截图的文字：\n\($0.element)"] }
             + [["type": "text", "text": instructions]]
-        let r = try await Claude.extract(
+        let r = try await LLM.extract(
             tool: ["name": "record_screenshot", "description": "记录消费截图内容", "strict": true, "input_schema": object(properties)],
             content: content, maxTokens: 16000)
         let lines = (r["items"] as? [JSON] ?? []).sorted { number($0["image_index"]) < number($1["image_index"]) }

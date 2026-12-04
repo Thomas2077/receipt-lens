@@ -24,8 +24,8 @@ struct ScanView: View {
                     .background(store.theme.card, in: .rect(cornerRadius: 20))
                     .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(store.theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6])))
                 Text("把整张小票放进画面，光线充足效果更好").font(.subheadline).foregroundStyle(store.theme.secondary)
-                if !Claude.configured {
-                    Text("还没配置 Claude API Key（设置里填写），拍照后需要手动录入商品").font(.caption).foregroundStyle(store.theme.warning)
+                if !LLM.configured {
+                    Text("还没配置模型 API Key（设置里填写），拍照后需要手动录入商品").font(.caption).foregroundStyle(store.theme.warning)
                 }
                 if let error {
                     Text(error).font(.caption).foregroundStyle(store.theme.warning)
@@ -76,7 +76,7 @@ struct ScanView: View {
     }
 
     private func recognize(_ image: UIImage) {
-        guard Claude.configured else { return manual(image) }
+        guard LLM.configured else { return manual(image) }
         guard let jpeg = Images.jpeg(image) else { return }
         busy = true
         error = nil
@@ -132,7 +132,7 @@ struct ScreenshotsView: View {
                     Text("订单、支付账单、小票截图都可以，最多 \(Self.maxShots) 张，按从上到下的顺序选。重叠的商品会标出来让你删。")
                     Text("文字在手机上识别，只把文字发给模型。")
                     Text("背面双击记账：在「快捷指令」里新建「截屏」+「识别截图记账」，再到 设置 → 辅助功能 → 触控 → 轻点背面 → 轻点两下 里选它。")
-                    if !Claude.configured { Text("还没配置 Claude API Key，请到设置里填写").foregroundStyle(store.theme.warning) }
+                    if !LLM.configured { Text("还没配置模型 API Key，请到设置里填写").foregroundStyle(store.theme.warning) }
                     if let error { Text(error).foregroundStyle(store.theme.warning) }
                 }
             }
@@ -149,7 +149,7 @@ struct ScreenshotsView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(!Claude.configured)
+                .disabled(!LLM.configured)
                 .padding(20)
             }
         }

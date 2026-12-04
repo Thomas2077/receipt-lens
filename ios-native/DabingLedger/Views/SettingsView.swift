@@ -5,8 +5,6 @@ struct SettingsView: View {
     @Environment(Store.self) private var store
     @Binding var path: [Route]
     @State private var budget = ""
-    @State private var apiKey = ""
-    @State private var hasKey = Claude.configured
     @State private var busy = false
     @State private var message: String?
     @State private var newCurrency: String?
@@ -42,25 +40,7 @@ struct SettingsView: View {
                             if value > 0 { store.monthlyBudget = value }
                         }
                 }
-                Labeled("Claude API Key（只保存在这台手机的钥匙串里）") {
-                    SecureField(hasKey ? "已保存（输入新的可替换）" : "sk-ant-…", text: $apiKey)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .fieldBox(theme)
-                    Button("保存 Key") {
-                        Keychain.save(apiKey)
-                        apiKey = ""
-                        hasKey = Claude.configured
-                    }
-                    .buttonStyle(BigButtonStyle(theme: theme))
-                    .disabled(apiKey.isEmpty)
-                    if hasKey {
-                        Button("删除 Key", role: .destructive) {
-                            Keychain.save("")
-                            hasKey = false
-                        }
-                    }
-                }
+                ModelSettings()
                 Labeled("备份（共 \(store.receipts.count) 张小票、\(store.incomes.count) 笔收入，只保存在这台手机上。删除 App 或换手机前请先导出）") {
                     Button("导出备份", systemImage: "square.and.arrow.up") { askExport = true }
                         .buttonStyle(BigButtonStyle(theme: theme))
