@@ -25,15 +25,12 @@ struct DetailsView: View {
         List {
             Section {
                 Text("明细").font(.title.bold())
-                TextField("搜索店名、商品或标签，例如 日用品", text: $query).textFieldStyle(.roundedBorder)
+                SearchField(prompt: "搜索店名、商品或标签，例如 日用品", text: $query)
                 if !tags.isEmpty {
                     Chips(options: tags, selected: { $0 == tag }) { tag = tag == $0 ? nil : $0 }
                 }
-                Picker("筛选", selection: $reviewOnly) {
-                    Text("全部 \(store.receipts.count)").tag(false)
-                    Text("待确认 \(store.receipts.filter(\.needsReview).count)").tag(true)
-                }
-                .pickerStyle(.segmented)
+                PillPicker(options: ["全部 \(store.receipts.count)", "待确认 \(store.receipts.filter(\.needsReview).count)"],
+                           selection: Binding(get: { reviewOnly ? 1 : 0 }, set: { reviewOnly = $0 == 1 }))
                 if searching {
                     HStack {
                         Text("\(list.count) 张小票里有 \(hits.count) 件相关商品").font(.caption)
@@ -86,13 +83,13 @@ struct PricesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("价格追踪").font(.title.bold())
-                TextField("搜索商品名或标签", text: $query).textFieldStyle(.roundedBorder)
+                SearchField(prompt: "搜索商品名或标签，例如 日用品", text: $query)
                 if !k.isEmpty {
                     Text(results.isEmpty ? "没有找到「\(query)」" : "找到 \(results.count) 样商品").font(.caption)
                     ForEach(results) { row($0) }
                 } else if let product {
                     detail(product)
-                    Text("常买的商品").font(.headline)
+                    SectionTitle("常买的商品")
                     ForEach(all.filter { $0.id != product.id }.prefix(8)) { row($0) }
                 } else {
                     Text("保存几张小票之后，这里会显示商品的价格变化和哪家最便宜").foregroundStyle(store.theme.secondary)
@@ -130,8 +127,7 @@ struct PricesView: View {
             Text("\(p.chineseName) · \(p.category) · \(shown.recent ? "近 6 个月" : "截至 \(Fmt.yearMonth(shown.anchor))") · 买了 \(shown.history.count) 次")
                 .font(.caption).foregroundStyle(store.theme.secondary)
             if let change = Stats.priceChange(shown.history, anchor: shown.anchor), Int((change * 100).rounded()) != 0 {
-                Text("\(change > 0 ? "涨了" : "降了") \(abs(Int((change * 100).rounded())))%")
-                    .font(.caption.bold()).foregroundStyle(change > 0 ? store.theme.warning : store.theme.income)
+                Tag(text: "\(change > 0 ? "涨了" : "降了") \(abs(Int((change * 100).rounded())))%", good: change < 0)
             }
             HStack(alignment: .firstTextBaseline) {
                 Amount(value: shown.history.last?.price ?? 0, size: 30)
@@ -148,7 +144,7 @@ struct PricesView: View {
             .chartXScale(domain: series.map { Fmt.month($0.month) })
             .frame(height: 140)
         }
-        Text("哪家最便宜").font(.headline)
+        SectionTitle("哪家最便宜")
         let stores = Stats.cheapest(shown.history)
         ForEach(stores, id: \.store) { s in
             Card {

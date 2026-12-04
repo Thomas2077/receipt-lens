@@ -37,7 +37,7 @@ struct AssistantView: View {
                         Text(m.question)
                             .padding(12)
                             .foregroundStyle(theme.background)
-                            .background(theme.accent, in: .rect(cornerRadius: 16))
+                            .background(theme.accent, in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18, bottomTrailingRadius: 6, topTrailingRadius: 18))
                             .frame(maxWidth: .infinity, alignment: .trailing)
                         if let note = m.note { Text(note).font(.caption).foregroundStyle(theme.warning) }
                         if let answer = m.answer {
@@ -59,7 +59,10 @@ struct AssistantView: View {
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("跟大饼对话")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
+            ToolbarItem(placement: .topBarTrailing) { CatAvatar(size: 32) }
+        }
         .foregroundStyle(theme.text)
     }
 
@@ -70,7 +73,13 @@ struct AssistantView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     ForEach(Assistant.suggestions.filter { !asked.contains($0) }.prefix(3), id: \.self) { s in
-                        Button(s) { send(s) }.buttonStyle(.bordered).font(.caption)
+                        Button(s) { send(s) }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 13))
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 40)
+                            .background(theme.card, in: .capsule)
+                            .overlay(Capsule().stroke(theme.divider))
                     }
                 }
             }
@@ -106,7 +115,7 @@ struct AssistantView: View {
     private func bubble(_ text: String) -> some View {
         Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
             .padding(12)
-            .background(store.theme.card, in: .rect(cornerRadius: 16))
+            .background(store.theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 6, bottomTrailingRadius: 18, topTrailingRadius: 18))
     }
 
     private func chart(_ answer: Answer) -> some View {

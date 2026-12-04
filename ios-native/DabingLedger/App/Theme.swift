@@ -12,6 +12,18 @@ struct Theme {
     var background, card, text, secondary, divider, warning, accent, income: Color
     var groups: [String: Color]
     func color(_ group: String) -> Color { groups[group] ?? accent }
+    var track: Color { Color(hex: dark ? 0x2A2650 : 0xF1E6D6) }
+
+    /// 金额字体：普通 Nunito，赛博 Orbitron（偏宽，缩小一点）。
+    func number(_ size: CGFloat) -> Font {
+        .custom(dark ? "Orbitron-ExtraBold" : "Nunito-ExtraBold", size: dark ? size * 0.86 : size)
+    }
+
+    static func registerFonts() {
+        for url in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
 
     static let normal = Theme(
         dark: false, background: Color(hex: 0xFBF6EE), card: .white, text: Color(hex: 0x2A2420), secondary: Color(hex: 0x6B5E52),

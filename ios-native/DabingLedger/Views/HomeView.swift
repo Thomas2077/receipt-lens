@@ -27,7 +27,7 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
-                    Text("🐱").font(.system(size: 34))
+                    CatAvatar(size: 44)
                     VStack(alignment: .leading) {
                         Text("大饼记账").font(.title3.weight(.black))
                         Menu {
@@ -56,8 +56,9 @@ struct HomeView: View {
                         stat("收入", earned, theme.income)
                         stat("结余（收入 − 支出）", earned - total, earned < total ? theme.warning : theme.text)
                     }
-                    ProgressView(value: min(1, max(0, Double(total) / Double(max(1, store.monthlyBudget)))))
-                        .tint(remaining < 0 ? theme.warning : theme.accent)
+                    PawBar(fraction: Double(total) / Double(max(1, store.monthlyBudget)),
+                           color: remaining < 0 ? theme.warning : theme.accent, height: 10, gradient: remaining >= 0, paw: true)
+                        .padding(.vertical, 6)
                     HStack {
                         Text("预算 \(Money.format(store.monthlyBudget))")
                         Spacer()
@@ -66,6 +67,8 @@ struct HomeView: View {
                     }
                     .font(.caption)
                 }
+                .overlay(alignment: .top) { CatEars().offset(y: -26) }
+                .padding(.top, 14)
 
                 header("收入", "+ 记一笔") {
                     // 看别的月份时默认记在那个月 1 号。
@@ -75,13 +78,18 @@ struct HomeView: View {
                 ForEach(incomes) { income in
                     Button { editing = income } label: {
                         Card {
-                            HStack {
+                            HStack(spacing: 14) {
+                                Image(systemName: "arrow.down.left")
+                                    .font(.system(size: 15, weight: .semibold))
+                                    .foregroundStyle(theme.income)
+                                    .frame(width: 36, height: 36)
+                                    .background(theme.income.opacity(0.1), in: .rect(cornerRadius: 10))
                                 VStack(alignment: .leading) {
                                     Text(income.category).font(.system(size: 15, weight: .semibold))
                                     Text("\(Fmt.monthDay(income.date)) \(income.note)").font(.caption).foregroundStyle(theme.secondary)
                                 }
                                 Spacer()
-                                Amount(value: income.amount, color: theme.income)
+                                Text("+\(Money.format(income.amount))").font(theme.number(16)).foregroundStyle(theme.income)
                             }
                         }
                     }
@@ -97,7 +105,7 @@ struct HomeView: View {
                             HStack {
                                 Circle().fill(theme.color(group)).frame(width: 10, height: 10)
                                 Text(group).font(.system(size: 14)).frame(width: 64, alignment: .leading)
-                                ProgressView(value: min(1, max(0, Double(value) / Double(max(1, groups[0].value))))).tint(theme.color(group))
+                                PawBar(fraction: Double(value) / Double(max(1, groups[0].value)), color: theme.color(group))
                                 Amount(value: value, size: 14).frame(width: 90, alignment: .trailing)
                             }
                         }
@@ -129,7 +137,9 @@ struct HomeView: View {
         Button(label, systemImage: icon, action: action)
             .labelStyle(.iconOnly)
             .frame(width: 40, height: 40)
+            .foregroundStyle(store.cyber ? store.theme.accent : store.theme.text)
             .background(store.theme.card, in: .circle)
+            .overlay(Circle().stroke(store.theme.divider))
     }
     private func stat(_ title: String, _ value: Int, _ color: Color) -> some View {
         VStack(alignment: .leading) {
@@ -139,7 +149,8 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func header(_ title: String, _ link: String, _ action: @escaping () -> Void) -> some View {
-        HStack {
+        HStack(spacing: 6) {
+            Paw(size: 18, color: store.theme.accent)
             Text(title).font(.headline)
             Spacer()
             Button(link, action: action).font(.subheadline)

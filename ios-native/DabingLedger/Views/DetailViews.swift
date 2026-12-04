@@ -15,11 +15,13 @@ struct ReceiptDetailView: View {
             List {
                 Section {
                     Text("\(Fmt.fullSec(r.date)) · \(r.paymentMethod)").font(.caption)
-                    if r.printedTotal > 0 {
-                        Text(r.totalMatches ? "✓ 合计与小票一致" : "小票合计 \(Money.format(r.printedTotal))")
-                            .font(.caption).foregroundStyle(r.totalMatches ? theme.income : theme.warning)
+                    HStack {
+                        if r.mergeBackup != nil { Tag(text: "已合并", good: true) }
+                        if r.printedTotal > 0 {
+                            Tag(text: r.totalMatches ? "✓ 合计与小票一致" : "小票合计 \(Money.format(r.printedTotal))", good: r.totalMatches)
+                        }
+                        if r.needsReview { Tag(text: r.uncertainCount > 0 ? "\(r.uncertainCount) 项待确认" : "待确认") }
                     }
-                    if r.needsReview { Text(r.uncertainCount > 0 ? "\(r.uncertainCount) 项待确认" : "待确认").font(.caption).foregroundStyle(theme.warning) }
                     if let image = Images.load(r.imageUri) {
                         Button { viewing = true } label: {
                             Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240).frame(maxWidth: .infinity)
@@ -46,13 +48,19 @@ struct ReceiptDetailView: View {
                     }
                     .listRowBackground(theme.card)
                 }
-                Section {
-                    Button("修改", systemImage: "pencil") { edit(Draft(receipt: r, isEdit: true)) }
-                    Button("删除", systemImage: "trash", role: .destructive) { askDelete = true }
-                }
-                .listRowBackground(theme.card)
             }
             .themed(theme)
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 12) {
+                    Button("删除", systemImage: "trash") { askDelete = true }
+                        .buttonStyle(BigButtonStyle(theme: theme))
+                    Button("修改", systemImage: "pencil") { edit(Draft(receipt: r, isEdit: true)) }
+                        .buttonStyle(BigButtonStyle(theme: theme, filled: true))
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+                .background(theme.background)
+            }
             .navigationTitle(r.store)
             .alert("删除这张小票？", isPresented: $askDelete) {
                 Button("取消", role: .cancel) {}

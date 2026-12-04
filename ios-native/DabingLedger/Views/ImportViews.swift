@@ -8,6 +8,7 @@ struct ScanView: View {
     @State private var picked: PhotosPickerItem?
     @State private var camera = false
     @State private var busy = false
+    @State private var success = false
     @State private var error: String?
     @State private var failed: UIImage?
     @State private var task: Task<Void, Never>?
@@ -16,9 +17,12 @@ struct ScanView: View {
         VStack(spacing: 14) {
             Spacer()
             if busy {
-                ProgressView("大饼正在认小票…")
+                LoadingCat(done: success)
             } else {
-                Image(systemName: "doc.text.viewfinder").font(.system(size: 90)).foregroundStyle(store.theme.accent)
+                Image(systemName: "doc.text").font(.system(size: 56)).foregroundStyle(store.theme.accent)
+                    .frame(width: 180, height: 240)
+                    .background(store.theme.card, in: .rect(cornerRadius: 20))
+                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(store.theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6])))
                 Text("把整张小票放进画面，光线充足效果更好").font(.subheadline).foregroundStyle(store.theme.secondary)
                 if !Claude.configured {
                     Text("还没配置 Claude API Key（设置里填写），拍照后需要手动录入商品").font(.caption).foregroundStyle(store.theme.warning)
@@ -31,17 +35,15 @@ struct ScanView: View {
             Spacer()
             if !busy {
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button { camera = true } label: {
-                        Label("拍照", systemImage: "camera").frame(maxWidth: .infinity).foregroundStyle(store.theme.background)
-                    }
-                        .buttonStyle(.borderedProminent)
+                    Button("拍照", systemImage: "camera") { camera = true }
+                        .buttonStyle(BigButtonStyle(theme: store.theme, filled: true))
                 }
                 PhotosPicker(selection: $picked, matching: .images) {
-                    Label("从相册选择", systemImage: "photo").frame(maxWidth: .infinity)
+                    Label("从相册选择", systemImage: "photo")
                 }
-                .buttonStyle(.bordered)
-                Button { flow = .screenshots(nil) } label: { Label("上传截图", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
+                .buttonStyle(BigButtonStyle(theme: store.theme))
+                Button("上传截图", systemImage: "square.and.arrow.up") { flow = .screenshots(nil) }
+                    .buttonStyle(BigButtonStyle(theme: store.theme))
                 Button("不拍照，手动记一笔") { manual(nil) }
             }
         }
@@ -82,6 +84,9 @@ struct ScanView: View {
             do {
                 let receipt = try await Recognition.receipt(jpeg)
                 try Task.checkCancellation()
+                // 先让大饼抓住逗猫棒庆祝一下，再进确认页。
+                success = true
+                try await Task.sleep(for: .seconds(1.8))
                 flow = .confirm(Draft(receipt: receipt, photos: [image], newImage: jpeg))
             } catch {
                 self.error = error.localizedDescription
@@ -111,7 +116,7 @@ struct ScreenshotsView: View {
         ScrollView {
             VStack(spacing: 14) {
                 if busy {
-                    ProgressView("大饼正在读截图…").padding(.top, 120)
+                    LoadingCat().padding(.top, 20)
                 } else {
                     if store.currency != "CNY" {
                         HStack {

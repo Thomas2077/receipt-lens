@@ -9,20 +9,26 @@ struct Card<Content: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(store.theme.card, in: .rect(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(store.theme.divider))
+            .background {
+                // 阴影单独画在底下，避免文字也带阴影。
+                RoundedRectangle(cornerRadius: 20).fill(store.theme.card)
+                    .shadow(color: store.cyber ? .clear : Color(hex: 0x785A32).opacity(0.1), radius: 10, y: 6)
+            }
     }
 }
 
 struct Amount: View {
+    @Environment(Store.self) private var store
     var value: Int
     var size: CGFloat = 15
     var color: Color?
     var body: some View {
         Text(Money.format(value))
-            .font(.system(size: size, weight: .bold, design: .rounded))
-            .monospacedDigit()
+            .font(store.theme.number(size))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .foregroundStyle(color ?? .primary)
+            .foregroundStyle(color ?? store.theme.text)
+            .shadow(color: store.cyber && size >= 24 ? Color(hex: 0xFF3DA8) : .clear, radius: 8)
     }
 }
 
@@ -81,12 +87,21 @@ struct ReceiptRow: View {
     @Environment(Store.self) private var store
     var receipt: ReceiptData
     var body: some View {
-        HStack {
+        HStack(spacing: 12) {
+            Text(Fmt.monthDay(receipt.date))
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(store.theme.accent)
+                .frame(width: 44, height: 44)
+                .background(store.theme.accent.opacity(0.1), in: .rect(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 3) {
-                Text(receipt.store).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                Text("\(Fmt.monthDay(receipt.date)) · \(receipt.count) 件 · \(receipt.paymentMethod)\(receipt.needsReview ? " · 待确认" : "")")
+                HStack(spacing: 6) {
+                    Text(receipt.store).font(.system(size: 14, weight: .bold)).lineLimit(1)
+                    if receipt.needsReview { Tag(text: "待确认") }
+                }
+                Text("\(receipt.items.first.map { "\($0.translatedName) 等 " } ?? "")\(receipt.count) 件")
                     .font(.caption)
-                    .foregroundStyle(receipt.needsReview ? store.theme.warning : store.theme.secondary)
+                    .foregroundStyle(store.theme.secondary)
+                    .lineLimit(1)
             }
             Spacer()
             Amount(value: receipt.total)

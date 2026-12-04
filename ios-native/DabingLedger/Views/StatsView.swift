@@ -15,12 +15,7 @@ struct StatsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                Picker("视图", selection: $tab) {
-                    Text("月度分类").tag(0)
-                    Text("年度趋势").tag(1)
-                    Text("年度汇总").tag(2)
-                }
-                .pickerStyle(.segmented)
+                PillPicker(options: ["月度分类", "年度趋势", "年度汇总"], selection: $tab)
                 if tab == 0 {
                     monthly
                 } else {
@@ -84,7 +79,7 @@ struct StatsView: View {
         rowList(rows) { group = group == $0 ? nil : $0 }
         if let group {
             let items = current.flatMap { r in r.items.filter { groupOf($0.category) == group }.map { (r, $0) } }
-            Text("\(group)明细（\(items.count) 件）").font(.headline)
+            SectionTitle("\(group)明细（\(items.count) 件）")
             Card {
                 ForEach(items, id: \.1.id) { r, item in
                     Button { path.append(.receipt(r.id)) } label: {

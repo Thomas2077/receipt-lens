@@ -5,6 +5,7 @@ import SwiftUI
     @State private var store: Store
 
     init() {
+        Theme.registerFonts()
         // 打不开数据库时宁可停下，也不要悄悄用空库覆盖。
         let container = try! ModelContainer(for: ReceiptRecord.self, IncomeRecord.self, IgnoredPair.self)
         _store = State(initialValue: Store(context: container.mainContext))
@@ -114,25 +115,37 @@ struct RootView: View {
             item("价格", "chart.line.uptrend.xyaxis", tab == 1) { tab = 1 }
             Button { flow = .scan } label: {
                 VStack(spacing: 2) {
-                    Image(systemName: "pawprint.fill").font(.title2)
+                    Paw(size: 26, color: store.cyber ? store.theme.background : .white)
                     Text("扫小票").font(.system(size: 10, weight: .bold))
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(store.cyber ? store.theme.background : .white)
                 .frame(width: 64, height: 64)
-                .background(store.theme.warning, in: .circle)
+                .background(store.cyber ? Color(hex: 0xFF3DA8) : store.theme.warning, in: .circle)
+                .overlay(Circle().stroke(store.cyber ? store.theme.accent : .clear, lineWidth: 2))
+                .shadow(color: (store.cyber ? Color(hex: 0xFF3DA8) : store.theme.warning).opacity(0.4), radius: 10, y: store.cyber ? 0 : 6)
             }
+            .offset(y: -20)
+            .padding(.bottom, -20)
             .frame(maxWidth: .infinity)
             item("跟大饼聊", "message", false) { chatting = true }
             item("明细", "list.bullet", tab == 2) { tab = 2 }
         }
         .padding(.top, 6)
+        // 分隔线放在背景层，不能压在扫小票按钮上。
+        .background(alignment: .top) { Rectangle().fill(store.theme.divider).frame(height: 1) }
         .background(store.theme.card.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .topLeading) { PeekCat().offset(x: 18, y: -33) }
+        .zIndex(1)
     }
 
     private func item(_ title: String, _ icon: String, _ selected: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                Image(systemName: icon).font(.system(size: 20))
+                if selected && title == "首页" {
+                    Paw(size: 22, color: store.theme.accent)
+                } else {
+                    Image(systemName: icon).font(.system(size: 20)).frame(height: 22)
+                }
                 Text(title).font(.system(size: 11, weight: selected ? .bold : .regular))
             }
             .foregroundStyle(selected ? store.theme.accent : store.theme.secondary)

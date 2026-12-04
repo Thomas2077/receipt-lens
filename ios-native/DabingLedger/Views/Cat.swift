@@ -1,0 +1,220 @@
+import SwiftUI
+
+/// 狸花猫「大饼」。路径照搬旧版 Cat.tsx 的 SVG 坐标。
+
+/// 只支持旧版用到的绝对指令：M L H V C Q Z。
+func svg(_ d: String) -> Path {
+    var path = Path()
+    let scanner = Scanner(string: d)
+    scanner.charactersToBeSkipped = CharacterSet(charactersIn: " ,\n")
+    var command: Character = "M"
+    func number() -> CGFloat { CGFloat(scanner.scanDouble() ?? 0) }
+    func point() -> CGPoint {
+        let x = number()
+        return CGPoint(x: x, y: number())
+    }
+    while !scanner.isAtEnd {
+        if let c = "MLHVCQZ".first(where: { scanner.scanString(String($0)) != nil }) { command = c }
+        switch command {
+        case "M": path.move(to: point()); command = "L"
+        case "L": path.addLine(to: point())
+        case "H": path.addLine(to: CGPoint(x: number(), y: path.currentPoint?.y ?? 0))
+        case "V": path.addLine(to: CGPoint(x: path.currentPoint?.x ?? 0, y: number()))
+        case "C":
+            let a = point(), b = point()
+            path.addCurve(to: point(), control1: a, control2: b)
+        case "Q":
+            let a = point()
+            path.addQuadCurve(to: point(), control: a)
+        default: path.closeSubpath()
+        }
+    }
+    return path
+}
+
+func oval(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat? = nil) -> Path {
+    let h = ry ?? rx
+    return Path(ellipseIn: CGRect(x: cx - rx, y: cy - h, width: rx * 2, height: h * 2))
+}
+
+extension GraphicsContext {
+    func draw(_ path: Path, fill: Color? = nil, stroke: Color? = nil, width: CGFloat = 1) {
+        if let fill { self.fill(path, with: .color(fill)) }
+        if let stroke { self.stroke(path, with: .color(stroke), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)) }
+    }
+}
+
+/// 猫爪印（24×24 画布）。
+struct PawShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = oval(12, 16, 5.2, 4.4)
+        for (x, y) in [(5.8, 10.0), (9.8, 6.0), (14.2, 6.0), (18.2, 10.0)] { p.addPath(oval(x, y, 2.3)) }
+        return p.applying(CGAffineTransform(scaleX: rect.width / 24, y: rect.height / 24))
+    }
+}
+
+struct Paw: View {
+    var size: CGFloat = 18
+    var color: Color
+    var body: some View { PawShape().fill(color).frame(width: size, height: size) }
+}
+
+/// 首页大卡片上方的猫耳朵，叠在卡片上沿。
+struct CatEars: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        let theme = store.theme
+        Canvas { g, _ in
+            for d in ["M8 30 L22 2 L44 30 Z", "M76 30 L98 2 L112 30 Z"] {
+                g.draw(svg(d), fill: theme.card, stroke: theme.dark ? theme.accent : theme.divider, width: 2)
+            }
+            let inner = Color(hex: theme.dark ? 0xFF3DA8 : 0xF3C9BC)
+            g.draw(svg("M17 28 L23 12 L34 28 Z"), fill: inner)
+            g.draw(svg("M86 28 L97 12 L103 28 Z"), fill: inner)
+            g.fill(Path(CGRect(x: 6.5, y: 27, width: 39, height: 3)), with: .color(theme.card))
+            g.fill(Path(CGRect(x: 74.5, y: 27, width: 39, height: 3)), with: .color(theme.card))
+        }
+        .frame(width: 120, height: 30)
+        .allowsHitTesting(false)
+    }
+}
+
+/// 从底栏上沿探出头的猫。
+struct PeekCat: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        let cyber = store.cyber
+        let edge = cyber ? Color(hex: 0x22E6F2) : Color(hex: 0xEADFCF)
+        Canvas { g, _ in
+            let body = Color(hex: cyber ? 0x231B3F : 0xC8A77B)
+            g.draw(svg("M6 34 C6 14 20 6 45 6 C70 6 84 14 84 34 Z"), fill: body, stroke: edge, width: 2)
+            g.draw(svg("M12 22 L16 0 L32 10 Z"), fill: body, stroke: edge, width: 2)
+            g.draw(svg("M78 22 L74 0 L58 10 Z"), fill: body, stroke: edge, width: 2)
+            g.draw(svg("M36 10 L40 17 L45 12 L50 17 L54 10"), stroke: Color(hex: cyber ? 0xFF3DA8 : 0x3B2F25), width: 2.5)
+            for x in [32.0, 58.0] {
+                g.draw(oval(x, 25, 5, 5.5), fill: Color(hex: cyber ? 0xC6FF3D : 0xD3DE5E))
+                g.draw(oval(x, 26, 1.8, 4), fill: Color(hex: 0x1A1614))
+            }
+        }
+        .frame(width: 90, height: 34)
+        .allowsHitTesting(false)
+    }
+}
+
+/// App 头像：普通是咖啡色底狸花猫；赛博戴护目镜、穿夹克。
+struct CatAvatar: View {
+    @Environment(Store.self) private var store
+    var size: CGFloat = 44
+    var body: some View {
+        let cyber = store.cyber
+        Canvas { context, canvas in
+            var g = context
+            g.scaleBy(x: canvas.width / 200, y: canvas.height / 200)
+            if cyber { Self.cyberCat(g) } else { Self.normalCat(g) }
+        }
+        .frame(width: size, height: size)
+        .clipShape(.circle)
+        .accessibilityHidden(true)
+    }
+
+    private static func normalCat(_ g: GraphicsContext) {
+        let line = Color(hex: 0x3B2F25), fur = Color(hex: 0xB08D63), pink = Color(hex: 0xE7B3A3)
+        g.draw(Path(CGRect(x: 0, y: 0, width: 200, height: 200)), fill: Color(hex: 0x6B4226))
+        g.draw(oval(100, 108, 86), fill: Color(hex: 0x8A5A34))
+        g.draw(svg("M44 82 L58 24 L96 56 Z"), fill: fur, stroke: line, width: 4)
+        g.draw(svg("M156 82 L142 24 L104 56 Z"), fill: fur, stroke: line, width: 4)
+        g.draw(svg("M56 64 L62 38 L80 54 Z"), fill: pink)
+        g.draw(svg("M144 64 L138 38 L120 54 Z"), fill: pink)
+        g.draw(oval(100, 110, 70, 58), fill: Color(hex: 0xC8A77B), stroke: line, width: 4)
+        g.draw(svg("M80 62 L88 80 L100 68 L112 80 L120 62"), stroke: line, width: 5)
+        g.draw(svg("M91 55 L93 64 M109 55 L107 64"), stroke: line, width: 4)
+        g.draw(svg("M32 104 L52 108 M31 118 L50 119 M168 104 L148 108 M169 118 L150 119"), stroke: line, width: 4)
+        g.draw(oval(100, 134, 32, 22), fill: Color(hex: 0xF3E4C8))
+        for x in [73.0, 127.0] {
+            g.draw(oval(x, 106, 15, 16), fill: Color(hex: 0xD3DE5E), stroke: Color(hex: 0x2A221C), width: 3.5)
+            g.draw(oval(x, 107, 6, 10), fill: Color(hex: 0x1E1915))
+            g.draw(oval(x + 5, 100, 3.5), fill: .white)
+        }
+        g.draw(svg("M93 124 Q100 120 107 124 L100 132 Z"), fill: Color(hex: 0xD88A7A), stroke: line, width: 2.5)
+        g.draw(svg("M100 132 Q99 141 90 140 M100 132 Q101 141 110 140"), stroke: line, width: 3)
+        g.draw(svg("M66 132 L36 128 M66 138 L38 142 M134 132 L164 128 M134 138 L162 142"), stroke: line.opacity(0.45), width: 2)
+        g.draw(svg("M52 154 Q100 184 148 154"), stroke: Color(hex: 0xC0392B), width: 9)
+        g.draw(svg("M100 169 C108 166 113 172 110 177 C115 181 110 189 104 186 C101 190 95 190 93 186 C87 188 84 181 89 177 C86 171 93 166 100 169 Z"),
+               fill: Color(hex: 0xE8607E), stroke: Color(hex: 0xF2C14E), width: 2.5)
+    }
+
+    private static func cyberCat(_ g: GraphicsContext) {
+        let cyan = Color(hex: 0x22E6F2), magenta = Color(hex: 0xFF3DA8), lime = Color(hex: 0xC6FF3D)
+        let night = Color(hex: 0x0B0A1F), fur = Color(hex: 0x231B3F)
+        g.draw(Path(CGRect(x: 0, y: 0, width: 200, height: 200)), fill: night)
+        g.draw(svg("M0 40 H200 M0 80 H200 M0 120 H200 M0 160 H200 M40 0 V200 M80 0 V200 M120 0 V200 M160 0 V200"), stroke: Color(hex: 0x1D1A44))
+        g.stroke(oval(100, 108, 84), with: .color(magenta.opacity(0.7)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 6]))
+        for (x, y, s, color) in [(10.0, 8.0, 27.6, magenta), (8, 160, 28.8, cyan), (164, 158, 28.8, lime)] {
+            g.draw(PawShape().path(in: CGRect(x: 0, y: 0, width: s, height: s)).offsetBy(dx: x, dy: y), fill: color)
+        }
+        g.draw(svg("M156 40 L170 16"), stroke: cyan, width: 3)
+        g.draw(oval(171, 14, 5), fill: lime)
+        g.draw(svg("M44 82 L58 24 L96 56 Z"), fill: fur, stroke: cyan, width: 4)
+        g.draw(svg("M156 82 L142 24 L104 56 Z"), fill: fur, stroke: cyan, width: 4)
+        g.draw(svg("M56 64 L62 38 L80 54 Z"), fill: magenta.opacity(0.85))
+        g.draw(svg("M144 64 L138 38 L120 54 Z"), fill: magenta.opacity(0.85))
+        g.draw(oval(100, 110, 70, 58), fill: fur, stroke: cyan, width: 4)
+        g.draw(svg("M80 62 L88 80 L100 68 L112 80 L120 62"), stroke: magenta, width: 5)
+        g.draw(svg("M32 104 L52 108 M31 118 L50 119 M168 104 L148 108 M169 118 L150 119"), stroke: magenta, width: 4)
+        g.draw(svg("M44 132 H54 L60 138"), stroke: cyan, width: 2)
+        g.draw(oval(61, 139, 2.5), fill: cyan)
+        g.draw(oval(100, 134, 32, 22), fill: Color(hex: 0x2E2552))
+        for x in [73.0, 127.0] {
+            g.draw(oval(x, 106, 15, 16), fill: lime)
+            g.draw(oval(x, 107, 4, 11), fill: night)
+            g.draw(oval(x + 5, 100, 3), fill: .white)
+        }
+        g.draw(svg("M44 92 Q44 82 56 82 H144 Q156 82 156 92 V112 Q156 126 140 126 H114 Q100 118 86 126 H60 Q44 126 44 112 Z"),
+               fill: cyan.opacity(0.26), stroke: cyan, width: 3.5)
+        g.draw(svg("M52 90 L66 90 M130 90 H148"), stroke: Color(hex: 0xF2F0FF).opacity(0.8), width: 2.5)
+        g.draw(svg("M132 116 H150 M138 110 H150 M50 116 L58 116"), stroke: lime, width: 1.8)
+        g.draw(svg("M44 100 H30 M156 100 H170"), stroke: cyan, width: 3)
+        g.draw(svg("M93 124 Q100 120 107 124 L100 132 Z"), fill: magenta)
+        g.draw(svg("M100 132 Q99 141 90 140 M100 132 Q101 141 110 140"), stroke: cyan, width: 3)
+        g.draw(svg("M66 132 L36 128 M66 138 L38 142 M134 132 L164 128 M134 138 L162 142"), stroke: cyan.opacity(0.8), width: 2)
+        g.draw(svg("M8 202 L26 170 Q100 198 174 170 L192 202 Z"), fill: Color(hex: 0x1A1530), stroke: cyan, width: 3)
+        g.draw(svg("M22 178 L42 168 L46 202 L14 202 Z M178 178 L158 168 L154 202 L186 202 Z"), fill: magenta.opacity(0.9))
+        g.draw(svg("M30 166 L56 150 L100 178 L144 150 L170 166 L100 198 Z"), fill: Color(hex: 0x2A2048), stroke: cyan, width: 3)
+        g.draw(svg("M100 180 V200"), stroke: cyan, width: 3)
+        g.draw(Path(roundedRect: CGRect(x: 118, y: 184, width: 20, height: 9), cornerRadius: 2), fill: night, stroke: lime, width: 1.8)
+        g.draw(svg("M121 188.5 H135"), stroke: lime, width: 2)
+    }
+}
+
+/// 进度条：从零长出来；赛博风格渐变发光；预算条末端带猫爪。
+struct PawBar: View {
+    @Environment(Store.self) private var store
+    var fraction: Double
+    var color: Color
+    var height: CGFloat = 8
+    var gradient = false
+    var paw = false
+    @State private var shown = false
+
+    var body: some View {
+        let theme = store.theme
+        let f = shown ? min(1, max(0, fraction)) : 0
+        let glowing = theme.dark && gradient
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(theme.track)
+                Capsule()
+                    .fill(glowing ? AnyShapeStyle(LinearGradient(colors: [theme.accent, Color(hex: 0xFF3DA8)], startPoint: .leading, endPoint: .trailing))
+                                  : AnyShapeStyle(color))
+                    .frame(width: geo.size.width * f)
+                    .shadow(color: theme.dark ? color.opacity(0.7) : .clear, radius: 4)
+            }
+            .overlay(alignment: .leading) {
+                // 放在 overlay 里，猫爪不会把进度条撑高。
+                if paw { Paw(size: 24, color: theme.accent).offset(x: geo.size.width * f - 12) }
+            }
+        }
+        .frame(height: height)
+        .onAppear { withAnimation(.easeOut(duration: 0.8)) { shown = true } }
+    }
+}
