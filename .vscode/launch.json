@@ -1,0 +1,13 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Receipt Lens backend",
+            "request": "launch",
+            "mainClass": "com.example.receiptlens.ReceiptLensApplication",
+            "projectName": "receipt-lens",
+            "cwd": "${workspaceFolder}/ms"
+        }
+    ]
+}

@@ -1,0 +1,10 @@
+target/
+*.class
+.env
+*.pem
+keys/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.log

@@ -1,0 +1,1 @@
+-- Baseline: no tables yet. Never edit an applied migration; add a new version instead.
