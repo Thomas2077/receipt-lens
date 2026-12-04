@@ -94,7 +94,7 @@ enum Images {
     // MARK: - 小票
 
     @discardableResult
-    func save(_ draft: ReceiptData, confirmed: Bool, mergeInto: String? = nil, store: String? = nil, notDuplicateOf: [String] = []) -> ReceiptData {
+    func save(_ draft: ReceiptData, confirmed: Bool, mergeInto: String? = nil, store: String? = nil, notDuplicateOf: [String] = [], trackPrices: Bool = true) -> ReceiptData {
         var r = draft
         let target = receipts.first { $0.id == mergeInto }
         if let target {
@@ -108,7 +108,7 @@ enum Images {
         r.items = r.items.map { item in
             var i = item
             i.maybeDuplicate = nil
-            i.productId = i.isUncertain ? nil : productKey(i.originalName)
+            i.productId = i.isUncertain || !trackPrices ? nil : productKey(i.originalName)
             return i
         }
         put(r)

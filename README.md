@@ -74,7 +74,7 @@
 
 用 Xcode 打开 `ios-native/DabingLedger.xcodeproj`，在 Signing 里换成自己的开发团队，选模拟器或 iPhone 运行。
 
-打开 App 后到「设置」里填自己的 API Key 并选模型。不填也能用，只是拍照后要手动录入。
+打开 App 后到「设置」里填自己的 API Key 并选模型。不填也能用：PayPay、支付宝、微信支付的账单列表截图在手机上识别，其他情况手动记账；拍照识别需要 Key。
 
 ## 目录结构
 

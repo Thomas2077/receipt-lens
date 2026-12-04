@@ -32,11 +32,13 @@ enum Flow: Identifiable {
     case scan
     case screenshots(Data?)
     case confirm(Draft)
+    case batch([BillParser.Entry], rates: [String: Double])
     var id: String {
         switch self {
         case .scan: "scan"
         case .screenshots(let d): "shots-\(d?.count ?? 0)"
         case .confirm(let d): "confirm-\(d.receipt.id)"
+        case .batch(let e, _): "batch-\(e.count)"
         }
     }
 }
@@ -89,6 +91,13 @@ struct RootView: View {
                 switch current {
                 case .scan: ScanView(flow: $flow)
                 case .screenshots(let shot): ScreenshotsView(flow: $flow, shot: shot)
+                case .batch(let entries, let rates):
+                    BatchView(entries: entries, manualRates: rates, close: { flow = nil }) {
+                        flow = nil
+                        // 到明细里看刚记下的几笔。
+                        path = []
+                        tab = 2
+                    }
                 case .confirm(let draft):
                     ConfirmView(draft: draft, retake: { flow = .scan }) { saved in
                         flow = nil
