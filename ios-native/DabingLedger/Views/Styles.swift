@@ -29,6 +29,76 @@ struct Tag: View {
     }
 }
 
+/// 底部弹出面板：标题、可滚动内容、底部两个大按钮。
+struct EditorSheet<Content: View>: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var title: String
+    var disabled = false
+    /// 有值时左边按钮是「删除」，否则是「取消」。
+    var delete: (() -> Void)?
+    var confirm: () -> Void
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let theme = store.theme
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(title).font(.system(size: 17, weight: .bold))
+                content
+                HStack(spacing: 12) {
+                    Button(delete == nil ? "取消" : "删除") {
+                        delete?()
+                        dismiss()
+                    }
+                    .buttonStyle(BigButtonStyle(theme: theme))
+                    Button("确定") {
+                        confirm()
+                        dismiss()
+                    }
+                    .buttonStyle(BigButtonStyle(theme: theme, filled: true))
+                    .disabled(disabled)
+                    .opacity(disabled ? 0.4 : 1)
+                }
+            }
+            .padding(20)
+        }
+        .keyboardDone()
+        .foregroundStyle(theme.text)
+        .background(theme.background.ignoresSafeArea())
+        .presentationDragIndicator(.visible)
+    }
+}
+
+/// 上面小字标题，下面内容。
+struct Labeled<Content: View>: View {
+    @Environment(Store.self) private var store
+    var label: String
+    @ViewBuilder var content: Content
+    init(_ label: String, @ViewBuilder content: () -> Content) {
+        self.label = label
+        self.content = content()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label).font(.system(size: 13)).foregroundStyle(store.theme.secondary)
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// 带圆角描边的输入框。
+    func fieldBox(_ theme: Theme) -> some View {
+        font(.system(size: 15))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(theme.card, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(theme.divider))
+    }
+}
+
 /// 胶囊形分段选择。
 struct PillPicker: View {
     @Environment(Store.self) private var store

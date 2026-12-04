@@ -109,17 +109,13 @@ struct ConfirmView: View {
         }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
-                Button { if draft.isEdit { done(nil) } else { save(confirmed: false) } } label: {
-                    Text(draft.isEdit ? "取消" : "稍后再改").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                Button { save(confirmed: true) } label: {
-                    Text("保存这张小票").frame(maxWidth: .infinity).foregroundStyle(theme.background)
-                }
-                    .buttonStyle(.borderedProminent)
+                Button(draft.isEdit ? "取消" : "稍后再改") { if draft.isEdit { done(nil) } else { save(confirmed: false) } }
+                    .buttonStyle(BigButtonStyle(theme: theme))
+                Button("保存这张小票") { save(confirmed: true) }
+                    .buttonStyle(BigButtonStyle(theme: theme, filled: true))
                     .disabled(items.isEmpty)
+                    .opacity(items.isEmpty ? 0.4 : 1)
             }
-            .controlSize(.large)
             .padding(16)
             .background(theme.background)
         }
@@ -222,7 +218,7 @@ struct ConfirmView: View {
 }
 
 struct ItemEditor: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(Store.self) private var store
     var item: ReceiptItem
     var fx: Fx?
     var exists: Bool
@@ -254,103 +250,95 @@ struct ItemEditor: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("小票上的名字，例如 卵 10個入", text: $name)
+        let theme = store.theme
+        EditorSheet(title: exists ? "修改商品" : "添加商品",
+                    disabled: name.trimmingCharacters(in: .whitespaces).isEmpty && chinese.trimmingCharacters(in: .whitespaces).isEmpty,
+                    delete: exists ? { done(nil) } : nil,
+                    confirm: save) {
+            Labeled("小票上的名字（日文）") {
+                TextField("例如 卵 10個入", text: $name).fieldBox(theme)
                     .onChange(of: name) { old, new in
                         guard let t = Translator.translate(new) else { return }
                         if chinese.isEmpty || chinese == Translator.translate(old)?.zh { chinese = t.zh }
                         category = t.category
                     }
-                TextField("中文", text: $chinese)
-                if let fx {
-                    Picker("币种", selection: Binding(get: { inForeign }, set: { next in
-                        let current = price
-                        inForeign = next
-                        amount = text(current, foreign: next)
-                    })) {
-                        Text(Money.name(fx.code)).tag(true)
-                        Text(Money.name(Money.home)).tag(false)
-                    }
-                    .pickerStyle(.segmented)
-                }
-                LabeledContent("金额") {
+            }
+            Labeled("中文") { TextField("例如 鸡蛋 10个装", text: $chinese).fieldBox(theme) }
+            if let fx {
+                PillPicker(options: [Money.name(fx.code), Money.name(Money.home)],
+                           selection: Binding(get: { inForeign ? 0 : 1 }, set: { next in
+                               let current = price
+                               inForeign = next == 0
+                               amount = text(current, foreign: inForeign)
+                           }))
+            }
+            HStack(alignment: .top, spacing: 12) {
+                Labeled("金额（\(Money.name(inForeign ? fx?.code ?? Money.home : Money.home))）") {
                     TextField("0", text: Binding(get: { amount }, set: { amount = $0; touched = true }))
-                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                        .keyboardType(.decimalPad).fieldBox(theme)
                 }
-                if inForeign, let fx { Text("≈ \(Money.format(price))（汇率 \(fx.rate)）").font(.caption) }
-                LabeledContent("数量") {
-                    TextField("1", text: $quantity).keyboardType(.numberPad).multilineTextAlignment(.trailing)
-                }
-                Picker("分类", selection: $category) { ForEach(allCategories, id: \.self) { Text($0) } }
-                if exists {
-                    Button("删除", role: .destructive) {
-                        done(nil)
-                        dismiss()
-                    }
-                }
+                Labeled("数量") { TextField("1", text: $quantity).keyboardType(.numberPad).fieldBox(theme) }
+                    .frame(width: 100)
             }
-            .keyboardDone()
-            .navigationTitle(exists ? "修改商品" : "添加商品")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("确定") {
-                        let n = name.isEmpty ? chinese : name
-                        var next = item
-                        next.originalName = n
-                        next.translatedName = chinese.isEmpty ? n : chinese
-                        next.category = category
-                        next.price = price
-                        next.quantity = max(1, Int(quantity) ?? 1)
-                        next.confidence = 1
-                        if touched { next.origPrice = inForeign ? foreignValue : nil }
-                        done(next)
-                        dismiss()
-                    }
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty && chinese.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-            .onAppear {
-                name = item.originalName
-                chinese = item.translatedName.trimmingCharacters(in: CharacterSet(charactersIn: "?？"))
-                category = item.category
-                quantity = String(item.quantity)
-                inForeign = fx != nil
-                amount = text(item.price, foreign: fx != nil)
-            }
+            if inForeign, let fx { Text("≈ \(Money.format(price))（汇率 \(fx.rate)）").font(.caption) }
+            Labeled("分类") { Chips(options: allCategories, selected: { $0 == category }) { category = $0 } }
         }
+        .onAppear {
+            name = item.originalName
+            chinese = item.translatedName.trimmingCharacters(in: CharacterSet(charactersIn: "?？"))
+            category = item.category
+            quantity = String(item.quantity)
+            inForeign = fx != nil
+            amount = text(item.price, foreign: fx != nil)
+        }
+    }
+
+    private func save() {
+        let n = name.isEmpty ? chinese : name
+        var next = item
+        next.originalName = n
+        next.translatedName = chinese.isEmpty ? n : chinese
+        next.category = category
+        next.price = price
+        next.quantity = max(1, Int(quantity) ?? 1)
+        next.confidence = 1
+        if touched { next.origPrice = inForeign ? foreignValue : nil }
+        done(next)
     }
 }
 
 private struct InfoEditor: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(Store.self) private var store
     @Binding var receipt: ReceiptData
+    // 先改草稿，点确定才写回，取消不生效。
+    @State private var next = ReceiptData()
     @State private var total = ""
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("店铺，例如 業務スーパー", text: $receipt.store)
-                DatePicker("结账时间", selection: $receipt.date)
-                Picker("支付方式", selection: $receipt.paymentMethod) {
-                    ForEach(paymentMethods + (paymentMethods.contains(receipt.paymentMethod) ? [] : [receipt.paymentMethod]), id: \.self) { Text($0) }
-                }
-                TextField("小票上印的合计（不填就不核对）", text: $total)
-                    .keyboardType(.decimalPad)
-                    .onChange(of: total) { receipt.printedTotal = Money.parse(total) }
+        let theme = store.theme
+        EditorSheet(title: "小票信息", confirm: {
+            next.printedTotal = Money.parse(total)
+            receipt = next
+        }) {
+            Labeled("店铺") { TextField("例如 業務スーパー", text: $next.store).fieldBox(theme) }
+            DatePicker("结账时间", selection: $next.date)
+            Labeled("支付方式") {
+                Chips(options: paymentMethods + (paymentMethods.contains(receipt.paymentMethod) ? [] : [receipt.paymentMethod]),
+                      selected: { $0 == next.paymentMethod }) { next.paymentMethod = $0 }
             }
-            .keyboardDone()
-            .navigationTitle("小票信息")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("确定") { dismiss() } } }
-            .onAppear { total = receipt.printedTotal > 0 ? Money.input(receipt.printedTotal) : "" }
+            Labeled("小票上印的合计（不填就不核对）") {
+                TextField("0", text: $total).keyboardType(.decimalPad).fieldBox(theme)
+            }
         }
-        .presentationDetents([.medium, .large])
+        .onAppear {
+            next = receipt
+            total = receipt.printedTotal > 0 ? Money.input(receipt.printedTotal) : ""
+        }
     }
 }
 
 private struct CurrencyEditor: View {
-    @Environment(\.dismiss) private var dismiss
+    @Environment(Store.self) private var store
     var code: String
     var rate: Double
     var date: Date
@@ -361,43 +349,30 @@ private struct CurrencyEditor: View {
     private var value: Double { picked == Money.home ? 1 : Double(text.replacingOccurrences(of: ",", with: ".")) ?? 0 }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Picker("币种", selection: $picked) { ForEach(Money.all, id: \.code) { Text($0.name).tag($0.code) } }
-                if picked != Money.home {
-                    Section("1 外币 = 多少\(Money.name(Money.home))（默认消费当天，可以改）") {
-                        TextField("汇率", text: $text).keyboardType(.decimalPad)
-                    }
-                }
+        EditorSheet(title: "小票的币种", disabled: value <= 0, confirm: { save(picked, value) }) {
+            Chips(options: Money.all.map(\.name), selected: { $0 == Money.name(picked) }) { name in
+                picked = Money.all.first { $0.name == name }?.code ?? picked
             }
-            .keyboardDone()
-            .navigationTitle("小票的币种")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("确定") {
-                        save(picked, value)
-                        dismiss()
-                    }
-                    .disabled(value <= 0)
+            if picked != Money.home {
+                Labeled("1 外币 = 多少\(Money.name(Money.home))（默认消费当天，可以改）") {
+                    TextField("汇率", text: $text).keyboardType(.decimalPad).fieldBox(store.theme)
                 }
-            }
-            .onAppear {
-                picked = code
-                text = String(rate)
-            }
-            .task(id: picked) {
-                guard !picked.isEmpty else { return }
-                if picked == code {
-                    text = String(rate)
-                    return
-                }
-                text = ""
-                let found = await Rates.fetch(from: picked, to: Money.home, date: date)
-                if !Task.isCancelled, let found { text = String(found) }
             }
         }
-        .presentationDetents([.medium])
+        .onAppear {
+            picked = code
+            text = String(rate)
+        }
+        .task(id: picked) {
+            guard !picked.isEmpty else { return }
+            if picked == code {
+                text = String(rate)
+                return
+            }
+            text = ""
+            let found = await Rates.fetch(from: picked, to: Money.home, date: date)
+            if !Task.isCancelled, let found { text = String(found) }
+        }
     }
 }
 

@@ -163,48 +163,31 @@ struct HomeView: View {
 
 struct IncomeEditor: View {
     @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
     @State var income: IncomeData
     @State private var amount = ""
 
     private var exists: Bool { store.incomes.contains { $0.id == income.id } }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField("金额（\(Money.name(Money.home))）", text: $amount).keyboardType(.decimalPad)
-                DatePicker("日期", selection: $income.date, displayedComponents: .date)
-                Picker("类别", selection: $income.category) {
-                    ForEach(incomeCategories, id: \.self) { Text($0) }
-                }
-                .pickerStyle(.segmented)
-                TextField("备注（可以不填）", text: $income.note)
-                if exists {
-                    Button("删除", role: .destructive) {
-                        store.deleteIncome(income.id)
-                        dismiss()
-                    }
-                }
-            }
-            .keyboardDone()
-            .navigationTitle(exists ? "修改收入" : "记一笔收入")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("确定") {
+        let theme = store.theme
+        EditorSheet(title: exists ? "修改收入" : "记一笔收入",
+                    disabled: Money.parse(amount) <= 0,
+                    delete: exists ? { store.deleteIncome(income.id) } : nil,
+                    confirm: {
                         var next = income
                         let value = Money.parse(amount)
                         // 改了金额，原币金额就作废。
                         if value != next.amount { next.orig = nil }
                         next.amount = value
                         store.save(next)
-                        dismiss()
-                    }
-                    .disabled(Money.parse(amount) <= 0)
-                }
+                    }) {
+            Labeled("金额（\(Money.name(Money.home))）") {
+                TextField("0", text: $amount).keyboardType(.decimalPad).fieldBox(theme)
             }
-            .onAppear { amount = income.amount > 0 ? Money.input(income.amount) : "" }
+            DatePicker("日期", selection: $income.date, displayedComponents: .date)
+            Labeled("类别") { Chips(options: incomeCategories, selected: { $0 == income.category }) { income.category = $0 } }
+            Labeled("备注（可以不填）") { TextField("例如 12月工资", text: $income.note).fieldBox(theme) }
         }
-        .presentationDetents([.medium, .large])
+        .onAppear { amount = income.amount > 0 ? Money.input(income.amount) : "" }
     }
 }

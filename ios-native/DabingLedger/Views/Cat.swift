@@ -105,8 +105,10 @@ struct PeekCat: View {
 struct CatAvatar: View {
     @Environment(Store.self) private var store
     var size: CGFloat = 44
+    /// 设置页预览另一种风格时用。
+    var variant: Bool?
     var body: some View {
-        let cyber = store.cyber
+        let cyber = variant ?? store.cyber
         Canvas { context, canvas in
             var g = context
             g.scaleBy(x: canvas.width / 200, y: canvas.height / 200)

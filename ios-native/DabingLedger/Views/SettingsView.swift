@@ -18,61 +18,66 @@ struct SettingsView: View {
     @State private var askClear = false
 
     var body: some View {
-        @Bindable var store = store
-        Form {
-            Section("界面风格") {
-                Picker("风格", selection: $store.cyber) {
-                    Text("普通").tag(false)
-                    Text("赛博").tag(true)
-                }
-                .pickerStyle(.segmented)
-            }
-            Section("记账货币\(busy ? "（正在处理…）" : "")") {
-                Picker("货币", selection: Binding(get: { store.currency }, set: { newCurrency = $0 })) {
-                    ForEach(Money.all, id: \.code) { Text($0.name).tag($0.code) }
-                }
-                .disabled(busy)
-            }
-            Section("每月预算（\(Money.name(store.currency))）") {
-                TextField("预算", text: $budget)
-                    .keyboardType(.decimalPad)
-                    .onChange(of: budget) {
-                        let value = Money.parse(budget)
-                        if value > 0 { store.monthlyBudget = value }
-                    }
-            }
-            Section {
-                SecureField(hasKey ? "已保存（输入新的可替换）" : "sk-ant-…", text: $apiKey)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Button("保存 Key") {
-                    Keychain.save(apiKey)
-                    apiKey = ""
-                    hasKey = Claude.configured
-                }
-                .disabled(apiKey.isEmpty)
-                if hasKey {
-                    Button("删除 Key", role: .destructive) {
-                        Keychain.save("")
-                        hasKey = false
+        let theme = store.theme
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Labeled("界面风格") {
+                    HStack(alignment: .top, spacing: 12) {
+                        themeOption(cyber: false, name: "普通", desc: "奶油色底、咖啡棕，温暖可爱")
+                        themeOption(cyber: true, name: "赛博", desc: "深蓝网格、霓虹发光，未来感")
                     }
                 }
-            } header: {
-                Text("Claude API Key")
-            } footer: {
-                Text("只保存在这台手机的钥匙串里，用于识别小票和跟大饼对话。")
+                Labeled("记账货币\(busy ? "（正在处理…）" : "")") {
+                    Chips(options: Money.all.map(\.name), selected: { $0 == Money.name(store.currency) }) { name in
+                        let code = Money.all.first { $0.name == name }?.code
+                        if !busy && code != store.currency { newCurrency = code }
+                    }
+                }
+                Labeled("每月预算（\(Money.name(store.currency))）") {
+                    TextField("预算", text: $budget)
+                        .keyboardType(.decimalPad)
+                        .fieldBox(theme)
+                        .onChange(of: budget) {
+                            let value = Money.parse(budget)
+                            if value > 0 { store.monthlyBudget = value }
+                        }
+                }
+                Labeled("Claude API Key（只保存在这台手机的钥匙串里）") {
+                    SecureField(hasKey ? "已保存（输入新的可替换）" : "sk-ant-…", text: $apiKey)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .fieldBox(theme)
+                    Button("保存 Key") {
+                        Keychain.save(apiKey)
+                        apiKey = ""
+                        hasKey = Claude.configured
+                    }
+                    .buttonStyle(BigButtonStyle(theme: theme))
+                    .disabled(apiKey.isEmpty)
+                    if hasKey {
+                        Button("删除 Key", role: .destructive) {
+                            Keychain.save("")
+                            hasKey = false
+                        }
+                    }
+                }
+                Labeled("备份（共 \(store.receipts.count) 张小票、\(store.incomes.count) 笔收入，只保存在这台手机上。删除 App 或换手机前请先导出）") {
+                    Button("导出备份", systemImage: "square.and.arrow.up") { askExport = true }
+                        .buttonStyle(BigButtonStyle(theme: theme))
+                    if let shareURL { ShareLink("分享 \(shareURL.lastPathComponent)", item: shareURL) }
+                    Button("从备份恢复", systemImage: "square.and.arrow.down") { importing = true }
+                        .buttonStyle(BigButtonStyle(theme: theme))
+                }
+                Labeled("重复小票") {
+                    Button("检查全部重复", systemImage: "square.on.square") { path.append(.duplicates) }
+                        .buttonStyle(BigButtonStyle(theme: theme))
+                }
+                Labeled("危险操作") {
+                    Button("清空所有数据", systemImage: "trash") { askClear = true }
+                        .buttonStyle(BigButtonStyle(theme: theme))
+                }
             }
-            Section("备份（\(store.receipts.count) 张小票、\(store.incomes.count) 笔收入）") {
-                Button("导出备份", systemImage: "square.and.arrow.up") { askExport = true }
-                if let shareURL { ShareLink("分享 \(shareURL.lastPathComponent)", item: shareURL) }
-                Button("从备份恢复", systemImage: "square.and.arrow.down") { importing = true }
-            }
-            Section("重复小票") {
-                Button("检查全部重复", systemImage: "square.on.square") { path.append(.duplicates) }
-            }
-            Section("危险操作") {
-                Button("清空所有数据", systemImage: "trash", role: .destructive) { askClear = true }
-            }
+            .padding(20)
         }
         .keyboardDone()
         .themed(store.theme)
@@ -108,6 +113,51 @@ struct SettingsView: View {
         .alert("提示", isPresented: presented($message)) {
             Button("好") {}
         } message: { Text(message ?? "") }
+    }
+
+    /// 用那个风格自己的颜色和字体画一张小预览。
+    private func themeOption(cyber: Bool, name: String, desc: String) -> some View {
+        let t = cyber ? Theme.cyber : Theme.normal
+        let active = store.cyber == cyber
+        let current = store.theme
+        return Button { store.cyber = cyber } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 6) {
+                        CatAvatar(size: 22, variant: cyber)
+                        Text("大饼记账").font(.system(size: 11, weight: .black)).foregroundStyle(t.text)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("本月支出").font(.system(size: 9)).foregroundStyle(t.secondary)
+                        Text("¥48,230").font(t.number(17)).foregroundStyle(t.text)
+                            .shadow(color: cyber ? Color(hex: 0xFF3DA8) : .clear, radius: 4)
+                        Capsule().fill(t.track).frame(height: 4)
+                            .overlay(alignment: .leading) { Capsule().fill(t.accent).frame(width: 80, height: 4) }
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(t.card, in: .rect(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(cyber ? t.accent.opacity(0.45) : t.divider))
+                    HStack(spacing: 6) {
+                        Paw(size: 12, color: t.accent)
+                        Capsule().fill(t.color("食材")).frame(height: 3)
+                    }
+                }
+                .padding(8)
+                .background(t.background, in: .rect(cornerRadius: 10))
+                Label(name, systemImage: active ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 15, weight: .semibold))
+                Text(desc).font(.system(size: 12)).foregroundStyle(current.secondary)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(current.card, in: .rect(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(active ? current.accent : current.divider, lineWidth: active ? 2 : 1))
+            .shadow(color: active && current.dark ? current.accent.opacity(0.7) : .clear, radius: 6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(name)风格")
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 
     private func presented<T>(_ value: Binding<T?>) -> Binding<Bool> {
