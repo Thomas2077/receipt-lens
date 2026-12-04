@@ -62,7 +62,7 @@ struct BatchView: View {
                 ForEach(foreign, id: \.self) { code in
                     HStack {
                         Text("1 \(Money.name(code)) =")
-                        TextField("按当天汇率", text: Binding(get: { typed[code] ?? "" }, set: { typed[code] = $0 }))
+                        TextField("按每笔当天",text: Binding(get: { typed[code] ?? "" }, set: { typed[code] = $0 }))
                             .keyboardType(.decimalPad)
                             .fieldBox(theme)
                         Text(Money.name(store.currency))
@@ -143,6 +143,9 @@ struct BatchView: View {
                         }
                         if e.source.currency != store.currency {
                             Text(original(e)).font(.caption).foregroundStyle(theme.secondary)
+                            Text(rate(e).map { "汇率 \($0.formatted(.number.precision(.significantDigits(1...5))))" }
+                                 ?? (loading ? "查汇率中…" : "没有汇率"))
+                                .font(.caption2).foregroundStyle(theme.secondary)
                         }
                     }
                 }
