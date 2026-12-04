@@ -14,7 +14,8 @@ struct RecognizeScreenshotIntent: AppIntent {
     static let description = IntentDescription("识别一张账单或订单截图，打开确认页。")
     static let openAppWhenRun = true
 
-    @Parameter(title: "图片", supportedTypeIdentifiers: ["public.image"])
+    // 接在「截屏」后面时自动把截图填进来。
+    @Parameter(title: "图片", supportedTypeIdentifiers: ["public.image"], inputConnectionBehavior: .connectToPreviousIntentResult)
     var image: IntentFile
 
     static var parameterSummary: some ParameterSummary {
