@@ -16,7 +16,7 @@ type Filter = 'all' | 'review';
 /** 明细：所有小票按天分组；可以只看待确认的。 */
 export function DetailsScreen() {
   const { receipts, accent } = useStore();
-  const { palette, pixel } = useTheme();
+  const { palette, neon } = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>('all');
@@ -68,12 +68,12 @@ export function DetailsScreen() {
         onPress={() => setFilter(key)}
         style={[
           styles.chip,
-          active ? { backgroundColor: pixel ? accent : palette.text, borderColor: pixel ? accent : palette.text } : null,
+          active ? { backgroundColor: accent, borderColor: accent } : null,
         ]}
         accessibilityRole="button"
         accessibilityState={{ selected: active }}
       >
-        <Text style={{ color: active ? (pixel ? palette.onAccent : palette.card) : palette.text, fontSize: 14 }}>{label}</Text>
+        <Text style={{ color: active ? palette.onAccent : palette.text, fontSize: 14 }}>{label}</Text>
       </Pressable>
     );
   };
@@ -135,7 +135,7 @@ export function DetailsScreen() {
           <ReceiptRow receipt={item} onPress={() => router.push(`/receipt/${item.id}`)} />
         </View>
       )}
-      extraData={`${accent}-${pixel}`}
+      extraData={`${accent}-${neon}`}
     />
   );
 }

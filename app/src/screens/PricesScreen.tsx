@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineChart } from '@/components/LineChart';
-import { CategoryPixelIcon } from '@/components/PixelIcon';
 import { Card, EmptyText, Icon, Mono, SectionHeader, Tag } from '@/components/ui';
 import { fmt, yen } from '@/lib/format';
 import { TagChips } from '@/components/TagChips';
@@ -166,14 +165,13 @@ function CheapestList({ product }: { product: ProductSummary }) {
 }
 
 function ProductRow({ product, onPress }: { product: ProductSummary; onPress: () => void }) {
-  const { palette, pixel } = useTheme();
+  const { palette } = useTheme();
   const styles = useStyles();
   const history = product.history;
   const last = history[history.length - 1];
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
       <Card style={styles.storeRow}>
-        {pixel ? <CategoryPixelIcon category={product.category} size={24} /> : null}
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.storeName} numberOfLines={1}>
             {product.japaneseName}

@@ -61,6 +61,10 @@ export interface ReceiptItem {
   confidence: number;
   /** 商品主表 ID：跨小票合并同一商品（归一化后的日文名） */
   productId: string | null;
+  /** 截图重叠造成的疑似重复（只在草稿里有） */
+  maybeDuplicate?: boolean;
+  /** 换算前的外币金额（元，可带小数）；外币订单或小票才有 */
+  origPrice?: number;
 }
 
 export interface Receipt {
@@ -78,6 +82,19 @@ export interface Receipt {
   items: ReceiptItem[];
   /** 合并重复小票时留的备份；有它就算「已合并」，可以撤销。 */
   mergeBackup?: MergeBackup;
+  /** 外币换算信息：1 个外币合多少记账货币 */
+  fx?: Fx;
+  /** 原币种的小票合计 */
+  origTotal?: number;
+}
+
+export interface Fx {
+  /** 原币种 */
+  code: string;
+  /** 1 个原币种合多少记账货币 */
+  rate: number;
+  /** 以前用过的汇率，按记账货币记，切回去时沿用（包括手动填的） */
+  rates?: Record<string, number>;
 }
 
 export interface MergeBackup {
@@ -90,7 +107,11 @@ export interface MergeBackup {
 }
 
 /** 识别结果草稿：确认前不写入存储。 */
-export type DraftReceipt = Omit<Receipt, 'id' | 'isConfirmed' | 'mergeBackup'> & { id?: string; mergeBackup?: MergeBackup };
+export type DraftReceipt = Omit<Receipt, 'id' | 'isConfirmed' | 'mergeBackup'> & { id?: string;
+  mergeBackup?: MergeBackup;
+  /** 导入的全部截图，只用来在确认页放大查看，不保存 */
+  previewUris?: string[];
+};
 
 export const INCOME_CATEGORIES = ['工资', '奖金', '其他'] as const;
 export type IncomeCategory = (typeof INCOME_CATEGORIES)[number];
@@ -103,6 +124,8 @@ export interface Income {
   date: string;
   category: IncomeCategory;
   note: string;
+  /** 切换过记账货币后保留的原币种金额 */
+  orig?: Fx & { amount: number };
 }
 
 export const isUncertain = (i: { confidence: number }) => i.confidence < UNCERTAIN_THRESHOLD;

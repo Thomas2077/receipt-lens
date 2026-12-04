@@ -9,14 +9,13 @@ import { goBack } from '@/lib/nav';
 import { receiptTotal } from '@/lib/stats';
 import { useStore } from '@/lib/store';
 import { makeStyles, useTheme } from '@/lib/useTheme';
-import { CategoryPixelIcon } from '@/components/PixelIcon';
 import { isUncertain, itemsCount, totalMatches } from '@/lib/types';
 
 /** 一张小票的详情：可以修改或删除。 */
 export default function ReceiptDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { receipts, deleteReceipt, setDraft, undoMerge } = useStore();
-  const { palette, pixel } = useTheme();
+  const { palette } = useTheme();
   const styles = useStyles();
   const receipt = receipts.find((r) => r.id === id);
 
@@ -83,7 +82,6 @@ export default function ReceiptDetail() {
             const unsure = isUncertain(item);
             return (
               <View key={item.id} style={[styles.row, unsure ? { backgroundColor: palette.warningBg } : null]}>
-                {pixel ? <CategoryPixelIcon category={item.category} size={24} /> : null}
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={styles.name} numberOfLines={1}>
                     {item.originalName}

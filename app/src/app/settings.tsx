@@ -7,19 +7,20 @@ import { BackupError, parseBackup, summarize, type BackupData } from '@/lib/back
 import { pickBackupFile } from '@/lib/backupIO';
 import { showDialog } from '@/lib/dialog';
 import { findDuplicateGroups } from '@/lib/duplicates';
+import { CURRENCIES, currencyName, homeInfo, moneyInput, parseMoney, type CurrencyCode } from '@/lib/currency';
 import { fmt } from '@/lib/format';
 import { goBack } from '@/lib/nav';
 import { useStore, type ImportMode } from '@/lib/store';
-import { ACCENTS, getTheme, THEME_OPTIONS, type ThemeKey } from '@/lib/theme';
+import { getTheme, THEME_OPTIONS, type ThemeKey } from '@/lib/theme';
 import { makeStyles, useTheme } from '@/lib/useTheme';
-import { GroupPixelIcon } from '@/components/PixelIcon';
+import { CatAvatar, Paw } from '@/components/Cat';
 
 export default function SettingsScreen() {
-  const { settings, updateSettings, clearAll, receipts, incomes, exportBackup, importBackup, ignoredDuplicates } = useStore();
+  const { settings, updateSettings, clearAll, receipts, incomes, exportBackup, importBackup, ignoredDuplicates, changeCurrency } = useStore();
   const theme = useTheme();
   const { palette, mono, monoScale } = theme;
   const styles = useStyles();
-  const [budget, setBudget] = useState(String(settings.monthlyBudget));
+  const [budget, setBudget] = useState(moneyInput(settings.monthlyBudget));
   const [busy, setBusy] = useState(false);
 
   const runExport = async (withImages: boolean) => {
@@ -111,16 +112,40 @@ export default function SettingsScreen() {
     );
   };
 
+  const switchCurrency = (to: CurrencyCode) => {
+    if (busy || to === settings.currency) return;
+    const name = CURRENCIES[to].name;
+    showDialog(`改用${name}记账？`, '历史记录按消费当天的汇率换算，预算按今天的汇率换算。原金额会保留，可以随时换回来。', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '换算',
+        onPress: () => {
+          setBusy(true);
+          changeCurrency(to)
+            .catch((e) => showDialog('换算失败', e instanceof Error ? e.message : String(e)))
+            .finally(() => setBusy(false));
+        },
+      },
+    ]);
+  };
+
+  // 换了货币后，预算输入框跟着更新。
+  const [shownCurrency, setShownCurrency] = useState(settings.currency);
+  if (shownCurrency !== settings.currency) {
+    setShownCurrency(settings.currency);
+    setBudget(moneyInput(settings.monthlyBudget));
+  }
+
   const commitBudget = () => {
-    const n = parseInt(budget.replace(/[^\d]/g, ''), 10);
-    if (Number.isFinite(n) && n > 0) updateSettings({ monthlyBudget: n });
-    else setBudget(String(settings.monthlyBudget));
+    const n = parseMoney(budget);
+    if (n > 0) updateSettings({ monthlyBudget: n });
+    else setBudget(moneyInput(settings.monthlyBudget));
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <NavHeader title="设置" onBack={() => { commitBudget(); goBack(); }} />
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 20 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={{ gap: 8 }}>
           <Text style={styles.label}>界面风格</Text>
           <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -138,47 +163,49 @@ export default function SettingsScreen() {
         </View>
 
         <View style={{ gap: 8 }}>
-          <Text style={styles.label}>每月预算（日元）</Text>
+          <Text style={styles.label}>记账货币{busy ? '（正在处理…）' : ''}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {(Object.keys(CURRENCIES) as CurrencyCode[]).map((c) => (
+              <Pressable
+                key={c}
+                onPress={() => switchCurrency(c)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: c === settings.currency }}
+                style={{
+                  minHeight: 36,
+                  justifyContent: 'center',
+                  paddingHorizontal: 12,
+                  borderRadius: 18,
+                  borderWidth: 1,
+                  borderColor: c === settings.currency ? theme.accent : palette.divider,
+                  backgroundColor: c === settings.currency ? theme.accent : palette.card,
+                }}
+              >
+                <Text style={{ color: c === settings.currency ? palette.onAccent : palette.text, fontSize: 14 }}>
+                  {CURRENCIES[c].name}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Text style={styles.label}>每月预算（{currencyName(settings.currency)}）</Text>
           <Card style={{ paddingVertical: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={{ fontFamily: mono.medium, fontSize: Math.round(18 * monoScale), color: palette.text }}>¥</Text>
+              <Text style={{ fontFamily: mono.medium, fontSize: Math.round(18 * monoScale), color: palette.text }}>{homeInfo().symbol}</Text>
               <TextInput
                 value={budget}
                 onChangeText={setBudget}
                 onEndEditing={commitBudget}
                 onBlur={commitBudget}
-                keyboardType="number-pad"
+                keyboardType={homeInfo().decimals ? 'decimal-pad' : 'number-pad'}
+                returnKeyType="done"
                 style={styles.budgetInput}
               />
             </View>
           </Card>
         </View>
-
-        {theme.pixel ? null : (
-        <View style={{ gap: 8 }}>
-          <Text style={styles.label}>主色</Text>
-          <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-            {ACCENTS.map((a) => {
-              const active = settings.accent === a.key;
-              return (
-                <Pressable
-                  key={a.key}
-                  onPress={() => updateSettings({ accent: a.key })}
-                  style={styles.swatchItem}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={a.name}
-                >
-                  <View style={[styles.swatch, { backgroundColor: a.color }, active ? styles.swatchActive : null]}>
-                    {active ? <Icon name="check" size={18} color="#fff" /> : null}
-                  </View>
-                  <Text style={{ fontSize: 12, color: palette.secondary }}>{a.name}</Text>
-                </Pressable>
-              );
-            })}
-          </Card>
-        </View>
-        )}
 
         <View style={{ gap: 8 }}>
           <Text style={styles.label}>
@@ -229,8 +256,7 @@ function ThemeOption({
 }) {
   const current = useTheme();
   const styles = useStyles();
-  const { settings } = useStore();
-  const t = getTheme(themeKey, settings.accent);
+  const t = getTheme(themeKey);
   const p = t.palette;
   return (
     <Pressable
@@ -241,10 +267,14 @@ function ThemeOption({
       style={[styles.option, active ? { borderColor: current.accent, borderWidth: 2 } : null, active ? current.glowBox : null]}
     >
       <View style={[styles.preview, { backgroundColor: p.background }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <CatAvatar size={22} variant={themeKey} />
+          <Text style={{ fontSize: 11, fontWeight: '900', color: p.text }}>大饼记账</Text>
+        </View>
         <View style={[styles.previewCard, { backgroundColor: p.card }, t.cardFrame(true)]}>
           <Text style={{ fontSize: 9, color: p.secondary }}>本月支出</Text>
           <Text
-            style={[{ fontFamily: t.mono.bold, fontSize: Math.round(17 * t.monoScale), color: p.text }, t.glow(p.text, 6)]}
+            style={[{ fontFamily: t.mono.bold, fontSize: Math.round(17 * t.monoScale), color: p.amount }, t.glow(t.accent2, 6)]}
             numberOfLines={1}
           >
             ¥48,230
@@ -255,7 +285,7 @@ function ThemeOption({
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-          {t.pixel ? <GroupPixelIcon group="食材" size={12} /> : <View style={[styles.dot, { backgroundColor: t.groupColors.食材 }]} />}
+          <Paw size={12} color={t.accent} />
           <View style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: t.groupColors.食材 }} />
         </View>
       </View>
@@ -272,9 +302,6 @@ const useStyles = makeStyles(({ palette, mono, monoScale }) => ({
   container: { flex: 1, backgroundColor: palette.background },
   label: { fontSize: 13, color: palette.secondary },
   budgetInput: { flex: 1, minHeight: 48, fontFamily: mono.medium, fontSize: Math.round(18 * monoScale), color: palette.text },
-  swatchItem: { alignItems: 'center', gap: 6, minWidth: 56, minHeight: 44 },
-  swatch: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  swatchActive: { transform: [{ scale: 1.1 }] },
   option: {
     flex: 1,
     gap: 8,
@@ -286,7 +313,6 @@ const useStyles = makeStyles(({ palette, mono, monoScale }) => ({
   },
   preview: { borderRadius: 10, padding: 8, gap: 8, overflow: 'hidden' },
   previewCard: { borderRadius: 8, padding: 8, gap: 4 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
   optionName: { fontSize: 15, fontWeight: '600', color: palette.text },
   optionDesc: { fontSize: 12, color: palette.secondary },
 }));

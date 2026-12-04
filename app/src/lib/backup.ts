@@ -1,8 +1,10 @@
+import { isCurrencyCode, type CurrencyCode } from './currency';
 import { fmt } from './format';
 import {
   CATEGORIES,
   INCOME_CATEGORIES,
   type Category,
+  type Fx,
   type Income,
   type IncomeCategory,
   type MergeBackup,
@@ -22,6 +24,8 @@ const APP_ID = 'receipt-lens';
 export interface BackupSettings {
   monthlyBudget: number;
   accent: string;
+  /** 旧备份没有这个字段，按日元 */
+  currency?: CurrencyCode;
 }
 
 export interface BackupData {
@@ -72,6 +76,12 @@ const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback
 const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const validDate = (v: unknown) => typeof v === 'string' && !Number.isNaN(new Date(v).getTime());
 
+function sanitizeFx(v: unknown): Fx | undefined {
+  if (!isObj(v) || typeof v.code !== 'string' || num(v.rate) <= 0) return undefined;
+  const rates = isObj(v.rates) ? Object.fromEntries(Object.entries(v.rates).filter(([, n]) => num(n) > 0)) : undefined;
+  return { code: v.code, rate: num(v.rate), rates: rates as Record<string, number> | undefined };
+}
+
 function sanitizeItem(v: unknown): ReceiptItem | null {
   if (!isObj(v) || typeof v.id !== 'string') return null;
   const name = str(v.originalName) || str(v.translatedName);
@@ -85,6 +95,7 @@ function sanitizeItem(v: unknown): ReceiptItem | null {
     quantity: Math.max(1, Math.round(num(v.quantity, 1))),
     confidence: num(v.confidence, 1),
     productId: typeof v.productId === 'string' ? v.productId : null,
+    ...(typeof v.origPrice === 'number' ? { origPrice: v.origPrice } : null),
   };
 }
 
@@ -100,6 +111,9 @@ function sanitizeReceipt(v: unknown, depth = 0): Receipt | null {
     isConfirmed: v.isConfirmed !== false,
     items: v.items.map(sanitizeItem).filter((i): i is ReceiptItem => i !== null),
   };
+  const fx = sanitizeFx(v.fx);
+  if (fx) receipt.fx = fx;
+  if (typeof v.origTotal === 'number') receipt.origTotal = v.origTotal;
   // 合并备份最多保留几层，防止坏文件无限嵌套。
   if (depth < 20 && isObj(v.mergeBackup)) {
     const previous = sanitizeReceipt(v.mergeBackup.previous, depth + 1);
@@ -120,7 +134,9 @@ function sanitizeIncome(v: unknown): Income | null {
   if (!isObj(v) || typeof v.id !== 'string' || !validDate(v.date)) return null;
   const amount = Math.round(num(v.amount));
   if (amount <= 0) return null;
+  const orig = sanitizeFx(v.orig);
   return {
+    ...(orig && isObj(v.orig) ? { orig: { ...orig, amount: num(v.orig.amount) } } : null),
     id: v.id,
     amount,
     date: v.date as string,
@@ -138,7 +154,7 @@ export function parseBackup(text: string): BackupData {
     throw new BackupError('文件内容不是有效的 JSON，可能不是备份文件，或者文件已经损坏。');
   }
   if (!isObj(raw) || raw.app !== APP_ID) {
-    throw new BackupError('这不是「小票记账」导出的备份文件。请选择文件名类似 backup_2026-12-04.json 的文件。');
+    throw new BackupError('这不是「大饼记账」导出的备份文件。请选择文件名类似 backup_2026-12-04.json 的文件。');
   }
   const version = num(raw.schemaVersion, -1);
   if (version < 1) throw new BackupError('备份文件缺少版本号（schemaVersion），无法确认格式。');
@@ -153,7 +169,7 @@ export function parseBackup(text: string): BackupData {
     throw new BackupError('备份文件里的小票格式都不对，没有可以导入的记录。');
   }
   const settings = isObj(raw.settings)
-    ? { monthlyBudget: Math.max(1, Math.round(num(raw.settings.monthlyBudget, 60_000))), accent: str(raw.settings.accent, 'green') }
+    ? { monthlyBudget: Math.max(1, Math.round(num(raw.settings.monthlyBudget, 60_000))), accent: str(raw.settings.accent, 'green'), currency: isCurrencyCode(raw.settings.currency) ? raw.settings.currency : undefined }
     : null;
   const ignoredDuplicates = Array.isArray(raw.ignoredDuplicates)
     ? raw.ignoredDuplicates.filter((k): k is string => typeof k === 'string')

@@ -101,7 +101,7 @@ export default function CalendarScreen() {
                   <Pressable
                     onPress={() => setDay(d)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${d}日${v?.expense ? `，支出${v.expense}日元` : ''}${v?.income ? `，收入${v.income}日元` : ''}`}
+                    accessibilityLabel={`${d}日${v?.expense ? `，支出${yen(v.expense)}` : ''}${v?.income ? `，收入${yen(v.income)}` : ''}`}
                     style={({ pressed }) => [
                       styles.cellInner,
                       { backgroundColor: level > 0 ? `${accent}${alpha(level)}` : palette.card, opacity: pressed ? 0.7 : 1 },

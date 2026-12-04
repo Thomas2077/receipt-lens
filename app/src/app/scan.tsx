@@ -1,23 +1,27 @@
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Text, View } from 'react-native';
+import { Alert, Platform, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LoadingCat } from '@/components/LoadingCat';
 import { Icon, NavHeader, PrimaryButton, SecondaryButton, TextLink } from '@/components/ui';
 import { goBack } from '@/lib/nav';
 import { recognizeReceiptImage, visionAvailable } from '@/lib/receiptVision';
+import { shrinkImage } from '@/lib/shrinkImage';
 import { useStore } from '@/lib/store';
 import { makeStyles } from '@/lib/useTheme';
 import type { DraftReceipt } from '@/lib/types';
 
-const MAX_SIDE = 1568;
+/** 识别成功的庆祝动画放多久再进确认页。 */
+const SUCCESS_MS = 1800;
 
 /** 拍小票：拍照或从相册选 → Claude 识别 → 进入确认页。 */
 export default function ScanScreen() {
   const { accent, setDraft } = useStore();
   const styles = useStyles();
   const [busy, setBusy] = useState(false);
+  // 识别成功后先让大饼抓住逗猫棒庆祝一下，再进确认页。
+  const [success, setSuccess] = useState(false);
 
   const goConfirm = (draft: DraftReceipt) => {
     setDraft(draft);
@@ -39,23 +43,13 @@ export default function ScanScreen() {
     }
     setBusy(true);
     try {
-      // 缩小到长边 1568 像素（Claude 看图的推荐上限），上传更快、更省钱。
-      const longSide = Math.max(asset.width, asset.height);
-      const context = ImageManipulator.manipulate(asset.uri);
-      if (longSide > MAX_SIDE) {
-        context.resize(asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
-      }
-      const image = await (await context.renderAsync()).saveAsync({
-        format: SaveFormat.JPEG,
-        compress: 0.8,
-        base64: true,
-      });
-      if (!image.base64) throw new Error('图片读取失败');
-      goConfirm(await recognizeReceiptImage(image.base64, image.uri));
+      const image = await shrinkImage(asset);
+      const draft = await recognizeReceiptImage(image.base64, image.uri);
+      setSuccess(true);
+      setTimeout(() => goConfirm(draft), SUCCESS_MS);
     } catch (e) {
       setError(e instanceof Error ? e.message : '识别失败，换个角度再拍一次吧');
       setFailedUri(asset.uri);
-    } finally {
       setBusy(false);
     }
   };
@@ -63,7 +57,7 @@ export default function ScanScreen() {
   const takePhoto = async () => {
     const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      Alert.alert('需要相机权限', '请在系统设置里允许「小票记账」使用相机');
+      Alert.alert('需要相机权限', '请在系统设置里允许「大饼记账」使用相机');
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
@@ -80,10 +74,7 @@ export default function ScanScreen() {
       <NavHeader title="拍小票" backIcon="x" onBack={goBack} />
       <View style={styles.center}>
         {busy ? (
-          <>
-            <ActivityIndicator size="large" color={accent} />
-            <Text style={styles.hint}>正在识别小票，大约 10 秒…</Text>
-          </>
+          <LoadingCat done={success} />
         ) : (
           <>
             <View style={[styles.frame, { borderColor: accent }]}>
@@ -102,13 +93,16 @@ export default function ScanScreen() {
           </>
         )}
       </View>
-      <View style={styles.actions}>
-        {Platform.OS !== 'web' ? <PrimaryButton title="拍照" icon="camera" onPress={takePhoto} disabled={busy} /> : null}
-        <SecondaryButton title="从相册选择" icon="image" onPress={busy ? () => {} : pickPhoto} />
-        <View style={{ alignItems: 'center' }}>
-          <TextLink title="不拍照，手动记一笔" onPress={() => manualEntry(null)} />
+      {busy ? null : (
+        <View style={styles.actions}>
+          {Platform.OS !== 'web' ? <PrimaryButton title="拍照" icon="camera" onPress={takePhoto} /> : null}
+          <SecondaryButton title="从相册选择" icon="image" onPress={pickPhoto} />
+          <SecondaryButton title="导入淘宝 / 亚马逊截图" icon="shopping-bag" onPress={() => router.replace('/screenshots')} />
+          <View style={{ alignItems: 'center' }}>
+            <TextLink title="不拍照，手动记一笔" onPress={() => manualEntry(null)} />
+          </View>
         </View>
-      </View>
+      )}
     </SafeAreaView>
   );
 }

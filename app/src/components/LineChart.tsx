@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+import { useReplay } from '@/lib/anim';
 import { useTheme } from '@/lib/useTheme';
+import { drawnPoints } from './Charts';
 
 export interface LinePoint {
   label: string;
@@ -24,7 +26,9 @@ export function LineChart({ points, color, height = 120 }: { points: LinePoint[]
       p.value === null ? null : { x: padX + i * step, y: padY + (1 - (p.value - min) / span) * (height - padY * 2) },
     )
     .filter((c): c is { x: number; y: number } => c !== null);
-  const last = coords[coords.length - 1];
+  // 换商品时从左往右重新画一遍。
+  const reach = useReplay(points.map((p) => `${p.label}:${p.value}`).join('|'), 1000) * Math.max(0, coords.length - 1);
+  const last = reach >= coords.length - 1 ? coords[coords.length - 1] : undefined;
 
   return (
     <View>
@@ -36,7 +40,12 @@ export function LineChart({ points, color, height = 120 }: { points: LinePoint[]
             ))}
             {coords.length > 1 ? (
               <Polyline
-                points={coords.map((c) => `${c.x},${c.y}`).join(' ')}
+                points={drawnPoints(
+                  coords.map((c) => c.y),
+                  reach,
+                  (i) => coords[i].x,
+                  (v) => v,
+                )}
                 fill="none"
                 stroke={color}
                 strokeWidth={2}

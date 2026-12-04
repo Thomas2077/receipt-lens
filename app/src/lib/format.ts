@@ -1,14 +1,16 @@
+import { homeInfo, toMajor } from './currency';
+
+/** 按记账货币显示金额（名字是历史遗留，不只是日元）。`value` 是存储用的整数。 */
 export function yen(value: number): string {
   const sign = value < 0 ? '-' : '';
-  const digits = Math.abs(Math.round(value))
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `${sign}¥${digits}`;
+  const { symbol, decimals } = homeInfo();
+  const [int, frac] = toMajor(Math.abs(Math.round(value))).toFixed(decimals).split('.');
+  return `${sign}${symbol}${int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${frac ? `.${frac}` : ''}`;
 }
 
-/** 窄格子里用的金额：不带 ¥，一万以上写成「1.2万」。 */
+/** 窄格子里用的金额：不带货币符号和小数，一万以上写成「1.2万」。 */
 export function compact(value: number): string {
-  const n = Math.round(Math.abs(value));
+  const n = Math.round(toMajor(Math.abs(value)));
   const sign = value < 0 ? '-' : '';
   if (n < 10_000) return sign + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const wan = n / 10_000;

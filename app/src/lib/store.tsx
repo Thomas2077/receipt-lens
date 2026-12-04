@@ -1,7 +1,11 @@
+import { getLocales } from 'expo-localization';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CURRENCIES, currencyName, isCurrencyCode, setHomeCurrency, type CurrencyCode } from './currency';
 import { buildBackup, backupFileName, imageRefsOf, mergeData, type BackupData } from './backup';
 import { shareBackupFile } from './backupIO';
+import { convertAll } from './convert';
 import { pairsOf } from './duplicates';
+import { fetchRate } from './exchangeRate';
 import { deleteAllImages, deleteImage, imageExists, persistImage, readImageBase64, writeImageBase64 } from './images';
 import { storage } from './storage';
 import { ACCENTS, getTheme, type AccentKey, type Theme, type ThemeKey } from './theme';
@@ -21,9 +25,26 @@ export interface Settings {
   accent: AccentKey;
   /** 界面风格：极简 / 赛博像素 */
   theme: ThemeKey;
+  /** 导入淘宝截图用的汇率：1 元人民币合多少记账货币（0 = 还没填） */
+  cnyRate: number;
+  /** 记账货币。已经有记录后不跟着手机地区变，免得金额被当成别的货币。 */
+  currency: CurrencyCode;
 }
 
-const DEFAULT_SETTINGS: Settings = { monthlyBudget: 60_000, accent: 'green', theme: 'minimal' };
+const DEFAULT_SETTINGS: Settings = { monthlyBudget: 60_000, accent: 'green', theme: 'minimal', cnyRate: 0, currency: 'JPY' };
+
+/** 手机「语言与地区」里的货币；不支持的按日元。 */
+function deviceCurrency(): CurrencyCode {
+  const code = getLocales()[0]?.currencyCode;
+  return isCurrencyCode(code) ? code : 'JPY';
+}
+
+/** 换到某个货币时的预算和汇率初始值。 */
+const currencyDefaults = (currency: CurrencyCode) => ({
+  currency,
+  cnyRate: 0,
+  monthlyBudget: CURRENCIES[currency].budget * 10 ** CURRENCIES[currency].decimals,
+});
 
 export interface SaveOptions {
   /** 发现重复时选了「合并」：用新小票覆盖这条已有记录（保留它的 ID 和日期）。 */
@@ -61,6 +82,8 @@ interface StoreValue {
   exportBackup: (includeImages: boolean) => Promise<{ images: number }>;
   importBackup: (data: BackupData, mode: ImportMode) => Promise<{ receipts: number; incomes: number; images: number }>;
   clearAll: () => void;
+  /** 换记账货币：历史记录按消费当天汇率换算，预算按今天的。拿不到汇率时抛错，什么都不改。 */
+  changeCurrency: (to: CurrencyCode) => Promise<void>;
 }
 
 const StoreContext = createContext<StoreValue | null>(null);
@@ -115,7 +138,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setReceipts(loadedReceipts);
         if (inc) setIncomes(JSON.parse(inc) as Income[]);
         if (ig) setIgnored(JSON.parse(ig) as string[]);
-        if (s) setSettings({ ...DEFAULT_SETTINGS, ...(JSON.parse(s) as Partial<Settings>) });
+        const saved = s ? (JSON.parse(s) as Partial<Settings>) : {};
+        // 还没定过货币：已有的记录都是日元；全新安装按手机地区。
+        const hasData = loadedReceipts.length > 0 || (!!inc && (JSON.parse(inc) as Income[]).length > 0);
+        const initial = saved.currency ? null : hasData ? { currency: 'JPY' as const } : currencyDefaults(deviceCurrency());
+        setSettings({ ...DEFAULT_SETTINGS, ...initial, ...saved });
         // 以前存在缓存目录里的原图，挪到不会被系统清掉的文档目录。
         for (const receipt of loadedReceipts) void keepImage(receipt.id, receipt.imageUri);
       } catch {
@@ -156,9 +183,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         paymentMethod: d.paymentMethod,
         imageUri: d.imageUri,
         printedTotal: d.printedTotal,
+        fx: d.fx,
+        origTotal: d.origTotal,
         isConfirmed: confirmed,
         // 确定的商品并入商品主表（用归一化日文名做统一 ID）。
-        items: d.items.map((i) => ({ ...i, productId: isUncertain(i) ? null : productKey(i.originalName) })),
+        // 「可能重复」只在确认页用，不存下来。
+        items: d.items.map(({ maybeDuplicate: _, ...i }) => ({ ...i, productId: isUncertain(i) ? null : productKey(i.originalName) })),
       };
       if (target) receipt.mergeBackup = { at: new Date().toISOString(), previous: snapshot(target), removed: [] };
       else if (d.mergeBackup) receipt.mergeBackup = d.mergeBackup;
@@ -236,6 +266,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const importBackup = useCallback(async (data: BackupData, mode: ImportMode) => {
+    // 金额不换算，所以货币不同的备份不能和现有记录混在一起。
+    const incomingCurrency = data.settings?.currency ?? 'JPY';
+    const hasData = receiptsRef.current.length > 0 || incomesRef.current.length > 0;
+    if (mode === 'merge' && hasData && incomingCurrency !== settingsRef.current.currency) {
+      throw new Error(`备份是${currencyName(incomingCurrency)}记的账，和现在的货币不同，不能合并。可以选「覆盖现有数据」。`);
+    }
+    if (mode === 'merge' && !hasData) setSettings((s) => ({ ...s, currency: incomingCurrency, cnyRate: 0 }));
     let images = 0;
     for (const [ref, base64] of Object.entries(data.images)) if (await writeImageBase64(ref, base64)) images += 1;
     // 备份里没带图片、手机上也没有这张图时，就不显示图片了（小票数据不受影响）。
@@ -251,7 +288,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...settingsRef.current,
           monthlyBudget: incoming.settings.monthlyBudget,
           accent: accent ?? settingsRef.current.accent,
+          currency: incomingCurrency,
+          cnyRate: 0,
         });
+      } else {
+        setSettings((s) => ({ ...s, currency: incomingCurrency, cnyRate: 0 }));
       }
       return { receipts: incoming.receipts.length, incomes: incoming.incomes.length, images };
     }
@@ -270,10 +311,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setReceipts([]);
     setIncomes([]);
     setIgnored([]);
+    // 清空后重新跟随手机地区。
+    const currency = deviceCurrency();
+    setSettings((s) => (s.currency === currency ? s : { ...s, ...currencyDefaults(currency) }));
   }, []);
 
+  const changeCurrency = useCallback(async (to: CurrencyCode) => {
+    const { currency: from, monthlyBudget } = settingsRef.current;
+    if (from === to) return;
+    const lookup = async (a: string, b: string, date?: string) => {
+      const rate = await fetchRate(a, b, date);
+      if (rate === null) throw new Error('拿不到汇率，检查网络后再试一次。金额没有改动。');
+      return rate;
+    };
+    const budgetRate = await lookup(from, to);
+    const next = await convertAll({ receipts: receiptsRef.current, incomes: incomesRef.current }, from, to, lookup);
+    const budget = (monthlyBudget / 10 ** CURRENCIES[from].decimals) * budgetRate;
+    setReceipts(next.receipts);
+    setIncomes(next.incomes);
+    setSettings((s) => ({
+      ...s,
+      currency: to,
+      cnyRate: 0,
+      monthlyBudget: Math.max(1, Math.round(budget)) * 10 ** CURRENCIES[to].decimals,
+    }));
+  }, []);
+
+  // 格式化金额的函数要在子组件渲染前就用上当前货币。
+  setHomeCurrency(settings.currency);
+
   const ignoredSet = useMemo(() => new Set(ignored), [ignored]);
-  const theme = getTheme(settings.theme, settings.accent);
+  const theme = getTheme(settings.theme);
 
   const value = useMemo<StoreValue>(
     () => ({
@@ -297,8 +365,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       exportBackup,
       importBackup,
       clearAll,
+      changeCurrency,
     }),
     [
+      changeCurrency,
       ready,
       receipts,
       incomes,

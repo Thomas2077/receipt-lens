@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DonutChart, MultiLineChart } from '@/components/Charts';
 import { Card, ChangeText, EmptyText, HBar, Mono, NavHeader, SectionHeader, Segmented, Stepper } from '@/components/ui';
+import { useTween } from '@/lib/anim';
 import { addMonths, fmt, parseMonthParam, yen } from '@/lib/format';
 import { goBack } from '@/lib/nav';
 import { dataYears, groupItems, monthComparison, yearComparison, yearMonthly, type GroupRow } from '@/lib/stats';
@@ -57,6 +58,8 @@ function MonthTab({ month, setMonth }: { month: Date; setMonth: (d: Date) => voi
   const data = useMemo(() => monthComparison(receipts, month), [receipts, month]);
   const rows = data.rows;
   const active = selected ? rows.find((r) => r.group === selected) : undefined;
+  // 中间的金额从 0 数上去；切换分类、换月份时平滑变化。
+  const centerAmount = Math.round(useTween(active ? active.value : data.total, 900));
   const items = useMemo(() => (selected ? groupItems(receipts, month, selected) : []), [receipts, month, selected]);
   const prevLabel = data.samePeriod ? '上月同期' : '上月';
 
@@ -74,7 +77,8 @@ function MonthTab({ month, setMonth }: { month: Date; setMonth: (d: Date) => voi
           selected={selected}
           onSelect={(k) => setSelected(k as CategoryGroup | null)}
           centerTitle={active ? `${active.group} · ${pct(active.share)}` : '总支出'}
-          centerValue={yen(active ? active.value : data.total)}
+          centerValue={yen(centerAmount)}
+          replayKey={fmt.monthParam(month)}
         />
         <View style={styles.compareRow}>
           <Text style={styles.small}>
@@ -228,6 +232,7 @@ function TrendTab({ year, setYear }: { year: number; setYear: (y: number) => voi
             series={shown.map((g) => ({ key: g, color: GROUP_COLORS[g], values: monthly[g] }))}
             labels={Array.from({ length: 12 }, (_, i) => String(i + 1))}
             selectedIndex={monthIndex}
+            replayKey={`${year}-${shown.join(',')}`}
             onSelectIndex={setMonthIndex}
           />
         )}

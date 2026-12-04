@@ -2,22 +2,18 @@ import Feather from '@expo/vector-icons/Feather';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { UI_ICONS } from '@/lib/icons';
+import { useTween } from '@/lib/anim';
 import { makeStyles, useTheme } from '@/lib/useTheme';
-import { PixelIcon } from './PixelIcon';
+import { Paw } from './Cat';
 
 export type IconName = ComponentProps<typeof Feather>['name'];
 
-/** 图标：赛博像素风格下有像素版的就用像素版，否则用 Feather。 */
 export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) {
   const theme = useTheme();
-  const c = color ?? theme.palette.text;
-  const pixel = theme.pixel ? UI_ICONS[name] : undefined;
-  if (pixel) return <PixelIcon rows={pixel} size={size} color={c} />;
-  return <Feather name={name} size={size} color={c} />;
+  return <Feather name={name} size={size} color={color ?? theme.palette.text} />;
 }
 
-/** 金额、数字：等宽字体（像素风格下是像素字体，大数字会发光）。 */
+/** 金额、数字：普通风格是 Nunito，赛博风格是 Orbitron；赛博风格下大数字会发品红光。 */
 export function Mono({
   children,
   size = 14,
@@ -37,7 +33,7 @@ export function Mono({
     <Text
       style={[
         { fontFamily: theme.mono[weight], fontSize: Math.round(size * theme.monoScale), color: c },
-        size >= 24 ? theme.glow(c, 10) : null,
+        size >= 24 ? theme.glow(theme.accent2, 12) : null,
         style,
       ]}
       numberOfLines={1}
@@ -81,14 +77,12 @@ export function Tag({ text, kind = 'warning', icon }: { text: string; kind?: Tag
   const theme = useTheme();
   const styles = useStyles();
   const { palette, accent } = theme;
-  const fg = kind === 'warning' ? palette.warning : kind === 'success' ? accent : palette.onAccent;
-  const bg = kind === 'warning' ? palette.warningBg : kind === 'success' ? `${accent}1A` : accent;
+  const fg = kind === 'warning' ? palette.warning : kind === 'success' ? palette.good : palette.onAccent;
+  const bg = kind === 'warning' ? palette.warningBg : kind === 'success' ? palette.chip : accent;
   return (
-    <View style={[styles.tag, { backgroundColor: bg }, theme.pixel && kind !== 'solid' ? { borderWidth: 1, borderColor: fg } : null]}>
+    <View style={[styles.tag, { backgroundColor: bg }]}>
       {icon ? <Icon name={icon} size={12} color={fg} /> : null}
-      <Text style={[styles.tagText, { color: fg }, theme.pixel ? { fontFamily: theme.mono.regular, fontSize: 15 } : null]}>
-        {text}
-      </Text>
+      <Text style={[styles.tagText, { color: fg }]}>{text}</Text>
     </View>
   );
 }
@@ -116,7 +110,7 @@ export function PrimaryButton({
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: theme.accent, opacity: disabled ? 0.4 : pressed ? 0.85 : 1 },
-        theme.pixel ? styles.neonButton : null,
+        theme.neon ? styles.neonButton : null,
         style,
       ]}
     >
@@ -150,7 +144,7 @@ export function SecondaryButton({
   );
 }
 
-/** 44×44 图标按钮（像素风格下是霓虹描边的方块）。 */
+/** 44×44 圆形图标按钮。 */
 export function CircleButton({
   icon,
   onPress,
@@ -166,7 +160,7 @@ export function CircleButton({
 }) {
   const theme = useTheme();
   const styles = useStyles();
-  const iconColor = filled ? theme.palette.onAccent : theme.pixel ? theme.palette.highlight : theme.palette.text;
+  const iconColor = filled ? theme.palette.onAccent : theme.neon ? theme.accent : theme.palette.text;
   return (
     <Pressable
       onPress={onPress}
@@ -179,7 +173,7 @@ export function CircleButton({
         { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 },
       ]}
     >
-      <Icon name={icon} size={theme.pixel ? 24 : 19} color={iconColor} />
+      <Icon name={icon} size={19} color={iconColor} />
     </Pressable>
   );
 }
@@ -201,7 +195,7 @@ export function NavHeader({
   return (
     <View style={styles.navHeader}>
       <Pressable onPress={onBack} accessibilityLabel="返回" accessibilityRole="button" hitSlop={4} style={styles.backButton}>
-        <Icon name={backIcon} size={theme.pixel ? 24 : 22} color={theme.pixel ? theme.accent : theme.palette.text} />
+        <Icon name={backIcon} size={22} color={theme.neon ? theme.accent : theme.palette.text} />
       </Pressable>
       <Text style={styles.navTitle} numberOfLines={1}>
         {title}
@@ -212,28 +206,39 @@ export function NavHeader({
   );
 }
 
-/** 横向条形。gradient 为 true 时在像素风格下画成青 → 洋红的渐变。 */
+/**
+ * 横向条形：第一次出现时从 0 长出来，数值变化时平滑过渡。
+ * gradient：赛博风格下画成青 → 品红渐变；paw：在进度末端放一个猫爪（预算条）。
+ */
 export function HBar({
   fraction,
   color,
   height = 6,
   gradient,
+  paw,
 }: {
   fraction: number;
   color: string;
   height?: number;
   gradient?: boolean;
+  paw?: boolean;
 }) {
   const theme = useTheme();
   const id = useId().replace(/:/g, '');
-  const f = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
+  const target = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
+  const f = useTween(target, 800);
   const stops = gradient ? theme.gradient : null;
-  const glow = theme.pixel
-    ? { shadowColor: stops ? stops[1] : color, shadowOpacity: 0.8, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }
+  const glow = theme.neon
+    ? { shadowColor: stops ? stops[1] : color, shadowOpacity: 0.7, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } }
     : null;
   return (
     <View style={{ flex: 1, height, borderRadius: height / 2, backgroundColor: theme.palette.track }}>
-      <View style={[{ width: `${f * 100}%`, height, borderRadius: height / 2, overflow: 'hidden', backgroundColor: stops ? undefined : color }, glow]}>
+      <View
+        style={[
+          { width: `${f * 100}%`, height, borderRadius: height / 2, overflow: 'hidden', backgroundColor: stops ? undefined : color },
+          glow,
+        ]}
+      >
         {stops && f > 0 ? (
           <Svg width="100%" height={height}>
             <Defs>
@@ -246,17 +251,22 @@ export function HBar({
           </Svg>
         ) : null}
       </View>
+      {paw ? (
+        <View pointerEvents="none" style={{ position: 'absolute', left: `${f * 100}%`, top: height / 2 - 12, marginLeft: -12 }}>
+          <Paw size={24} color={theme.accent} />
+        </View>
+      ) : null}
     </View>
   );
 }
 
+/** 小节标题：前面有个猫爪。 */
 export function SectionHeader({ title, right }: { title: string; right?: ReactNode }) {
-  const theme = useTheme();
   const styles = useStyles();
   return (
     <View style={styles.sectionHeader}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        {theme.pixel ? <Icon name="list" size={24} color={theme.palette.highlight} /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Paw size={18} />
         <Text style={styles.sectionTitle}>{title}</Text>
       </View>
       {right}
@@ -269,7 +279,7 @@ export function TextLink({ title, onPress }: { title: string; onPress: () => voi
   const styles = useStyles();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={styles.textLink} hitSlop={6}>
-      <Text style={[{ color: theme.accent, fontSize: 14, fontWeight: '500' }, theme.glow(theme.accent, 6)]}>{title}</Text>
+      <Text style={[{ color: theme.accent, fontSize: 14, fontWeight: '600' }, theme.glow(theme.accent, 6)]}>{title}</Text>
     </Pressable>
   );
 }
@@ -288,11 +298,11 @@ export function Stepper({
 }) {
   const theme = useTheme();
   const styles = useStyles();
-  const arrow = theme.pixel ? theme.accent : theme.palette.text;
+  const arrow = theme.neon ? theme.accent : theme.palette.text;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
       <Pressable onPress={onPrev} accessibilityLabel="上一个" accessibilityRole="button" style={styles.backButton}>
-        <Icon name="chevron-left" size={theme.pixel ? 24 : 20} color={arrow} />
+        <Icon name="chevron-left" size={20} color={arrow} />
       </Pressable>
       <Text style={styles.stepperLabel}>{label}</Text>
       <Pressable
@@ -302,7 +312,7 @@ export function Stepper({
         accessibilityRole="button"
         style={[styles.backButton, { opacity: nextDisabled ? 0.3 : 1 }]}
       >
-        <Icon name="chevron-right" size={theme.pixel ? 24 : 20} color={arrow} />
+        <Icon name="chevron-right" size={20} color={arrow} />
       </Pressable>
     </View>
   );
@@ -332,13 +342,7 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected: active }}
             style={[styles.segment, active ? styles.segmentActive : null]}
           >
-            <Text
-              style={{
-                fontSize: 14,
-                color: active ? (theme.pixel ? theme.accent : theme.palette.text) : theme.palette.secondary,
-                fontWeight: active ? '600' : '400',
-              }}
-            >
+            <Text style={{ fontSize: 14, color: active ? theme.palette.onAccent : theme.palette.secondary, fontWeight: active ? '700' : '500' }}>
               {o.label}
             </Text>
           </Pressable>
@@ -348,12 +352,12 @@ export function Segmented<T extends string>({
   );
 }
 
-/** 变化率小标签：涨了用警告色，降了用主色。 */
+/** 变化率小标签：涨了用警告色，降了用「好消息」色。 */
 export function ChangeText({ rate, size = 12 }: { rate: number | null; size?: number }) {
   const theme = useTheme();
   if (rate === null) return <Text style={{ fontSize: size, color: theme.palette.muted }}>—</Text>;
   const p = Math.round(Math.abs(rate) * 100);
-  const color = p === 0 ? theme.palette.secondary : rate > 0 ? theme.palette.warning : theme.accent;
+  const color = p === 0 ? theme.palette.secondary : rate > 0 ? theme.palette.warning : theme.palette.good;
   return (
     <Text style={{ fontFamily: theme.mono.medium, fontSize: Math.round(size * theme.monoScale), color }} numberOfLines={1}>
       {p === 0 ? '持平' : `${rate > 0 ? '↑' : '↓'}${p}%`}
@@ -366,17 +370,17 @@ export function EmptyText({ children }: { children: ReactNode }) {
   return <Text style={{ color: theme.palette.secondary, fontSize: 14, paddingVertical: 8 }}>{children}</Text>;
 }
 
-const useStyles = makeStyles(({ palette, radius, accent, pixel }) => ({
+const useStyles = makeStyles(({ palette, radius, accent, neon }) => ({
   tag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: pixel ? 2 : 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: radius.tag,
     alignSelf: 'flex-start',
   },
-  tagText: { fontSize: 12, fontWeight: '500' },
+  tagText: { fontSize: 12, fontWeight: '700' },
   button: {
     minHeight: 52,
     borderRadius: radius.button,
@@ -389,17 +393,16 @@ const useStyles = makeStyles(({ palette, radius, accent, pixel }) => ({
   neonButton: { shadowColor: accent, shadowOpacity: 0.6, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
   primaryText: { color: palette.onAccent, fontSize: 16, fontWeight: '700' },
   secondary: { backgroundColor: palette.card, borderWidth: 1, borderColor: palette.divider },
-  secondaryText: { color: palette.text, fontSize: 16, fontWeight: '500' },
+  secondaryText: { color: palette.text, fontSize: 16, fontWeight: '600' },
   circle: {
     width: 44,
     height: 44,
-    borderRadius: pixel ? 12 : 22,
+    borderRadius: 22,
     backgroundColor: palette.card,
-    borderWidth: pixel ? 1.5 : 1,
-    borderColor: pixel ? palette.highlight : palette.divider,
+    borderWidth: 1,
+    borderColor: neon ? 'rgba(34,230,242,0.45)' : palette.divider,
     alignItems: 'center',
     justifyContent: 'center',
-    ...(pixel ? { shadowColor: palette.highlight, shadowOpacity: 0.6, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } } : null),
   },
   navHeader: {
     flexDirection: 'row',
@@ -409,27 +412,24 @@ const useStyles = makeStyles(({ palette, radius, accent, pixel }) => ({
     minHeight: 52,
   },
   backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  navTitle: { fontSize: 18, fontWeight: '700', color: palette.text, marginLeft: 4 },
+  navTitle: { fontSize: 18, fontWeight: '800', color: palette.text, marginLeft: 4 },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 44,
   },
-  sectionTitle: pixel
-    ? { fontSize: 15, fontWeight: '600', color: palette.highlight, textShadowColor: palette.highlight, textShadowRadius: 6 }
-    : { fontSize: 16, fontWeight: '700', color: palette.text },
+  sectionTitle: { fontSize: 16, fontWeight: '700', color: palette.text },
   textLink: { minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
-  stepperLabel: { fontSize: 16, fontWeight: '700', color: palette.text, minWidth: 110, textAlign: 'center' },
+  stepperLabel: { fontSize: 16, fontWeight: '800', color: palette.text, minWidth: 110, textAlign: 'center' },
   segmented: {
     flexDirection: 'row',
-    backgroundColor: palette.track,
-    borderRadius: 12,
+    backgroundColor: neon ? palette.card : palette.chip,
+    borderRadius: 999,
     padding: 3,
-    ...(pixel ? { borderWidth: 1, borderColor: palette.divider } : null),
+    borderWidth: 1,
+    borderColor: palette.divider,
   },
-  segment: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
-  segmentActive: pixel
-    ? { backgroundColor: palette.card, borderWidth: 1, borderColor: accent }
-    : { backgroundColor: palette.card, shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } },
+  segment: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 999 },
+  segmentActive: { backgroundColor: accent },
 }));

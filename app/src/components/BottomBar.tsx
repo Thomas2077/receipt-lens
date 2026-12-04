@@ -1,12 +1,15 @@
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { makeStyles, useTheme } from '@/lib/useTheme';
+import { Paw, PeekCat } from './Cat';
 import { Icon, type IconName } from './ui';
 
 export type TabKey = 'home' | 'prices' | 'details';
 
-/** 底部导航栏：首页、价格、拍小票（中间大圆按钮）、AI助手、明细。 */
+/**
+ * 底部导航栏：首页、价格、扫小票（中间的猫爪大圆按钮）、AI助手、明细。
+ * 左边有一只狸花猫从导航栏上沿探出头来（同设计稿）。
+ */
 export function BottomBar({
   tab,
   onTab,
@@ -21,10 +24,10 @@ export function BottomBar({
   const theme = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const { palette, accent, pixel, gradient } = theme;
+  const { palette, accent, cat } = theme;
 
   const item = (title: string, icon: IconName, selected: boolean, onPress: () => void) => {
-    const color = selected ? (pixel ? accent : palette.text) : palette.secondary;
+    const color = selected ? accent : palette.secondary;
     return (
       <Pressable
         key={title}
@@ -34,10 +37,8 @@ export function BottomBar({
         accessibilityLabel={title}
         style={styles.item}
       >
-        <View style={selected && pixel ? theme.glowBox : null}>
-          <Icon name={icon} size={pixel ? 24 : 20} color={color} />
-        </View>
-        <Text style={[styles.label, { color, fontWeight: selected ? '600' : '400' }, selected ? theme.glow(color, 6) : null]}>
+        {selected && title === '首页' ? <Paw size={22} color={color} /> : <Icon name={icon} size={21} color={color} />}
+        <Text style={[styles.label, { color, fontWeight: selected ? '700' : '400' }, selected ? theme.glow(color, 6) : null]}>
           {title}
         </Text>
       </Pressable>
@@ -45,62 +46,56 @@ export function BottomBar({
   };
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      {item('首页', 'home', tab === 'home', () => onTab('home'))}
-      {item('价格', 'trending-up', tab === 'prices', () => onTab('prices'))}
-      <View style={styles.item}>
-        <Pressable
-          onPress={onScan}
-          accessibilityLabel="拍小票"
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.scan,
-            { backgroundColor: gradient ? palette.card : accent, shadowColor: gradient ? gradient[1] : accent, opacity: pressed ? 0.9 : 1 },
-          ]}
-        >
-          {gradient ? (
-            <Svg width={64} height={64} style={{ position: 'absolute' }}>
-              <Defs>
-                <LinearGradient id="scanGradient" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0" stopColor={gradient[1]} />
-                  <Stop offset="1" stopColor={gradient[0]} />
-                </LinearGradient>
-              </Defs>
-              <Circle cx={32} cy={32} r={30} fill="url(#scanGradient)" stroke={palette.background} strokeWidth={3} />
-            </Svg>
-          ) : null}
-          {/* 图标放在渐变圆的上面（网页里绝对定位的元素会盖住后面的普通元素） */}
-          <View style={{ zIndex: 1 }}>
-            <Icon name="camera" size={24} color={pixel ? '#ffffff' : palette.onAccent} />
-          </View>
-        </Pressable>
+    <View>
+      <PeekCat style={styles.peek} />
+      <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        {item('首页', 'home', tab === 'home', () => onTab('home'))}
+        {item('价格', 'trending-up', tab === 'prices', () => onTab('prices'))}
+        <View style={styles.item}>
+          <Pressable
+            onPress={onScan}
+            accessibilityLabel="扫小票"
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.scan, { opacity: pressed ? 0.9 : 1 }]}
+          >
+            <Paw size={26} color={cat.fabFg} />
+            <Text style={[styles.scanLabel, { color: cat.fabFg }]}>扫小票</Text>
+          </Pressable>
+        </View>
+        {item('AI助手', 'message-square', false, onAssistant)}
+        {item('明细', 'list', tab === 'details', () => onTab('details'))}
       </View>
-      {item('AI助手', 'message-square', false, onAssistant)}
-      {item('明细', 'list', tab === 'details', () => onTab('details'))}
     </View>
   );
 }
 
-const useStyles = makeStyles(({ palette, pixel }) => ({
+const useStyles = makeStyles(({ palette, cat, neon }) => ({
   bar: {
     flexDirection: 'row',
-    backgroundColor: palette.card,
-    borderTopWidth: pixel ? 1 : 0.5,
+    backgroundColor: neon ? 'rgba(10,10,22,0.96)' : palette.card,
+    borderTopWidth: 1,
     borderTopColor: palette.divider,
     paddingTop: 8,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 48, gap: 4 },
+  peek: { position: 'absolute', left: 18, top: -33 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', minHeight: 48, gap: 3 },
   label: { fontSize: 11 },
   scan: {
-    width: pixel ? 64 : 60,
-    height: pixel ? 64 : 60,
+    width: 64,
+    height: 64,
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 1,
     marginTop: -34,
-    shadowOpacity: pixel ? 0.7 : 0.35,
-    shadowRadius: pixel ? 16 : 10,
-    shadowOffset: { width: 0, height: pixel ? 0 : 4 },
+    backgroundColor: cat.fabBg,
+    borderWidth: neon ? 2 : 0,
+    borderColor: cat.fabBorder,
+    shadowColor: cat.fabBg,
+    shadowOpacity: neon ? 0.8 : 0.35,
+    shadowRadius: neon ? 16 : 10,
+    shadowOffset: { width: 0, height: neon ? 0 : 6 },
     elevation: 6,
   },
+  scanLabel: { fontSize: 10, fontWeight: '700' },
 }));

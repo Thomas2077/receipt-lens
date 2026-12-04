@@ -1,6 +1,8 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { CLAUDE_MODEL, ClaudeError, claudeConfigured, getClient, toClaudeError } from './claude';
-import { CATEGORIES, newId, type Category, type DraftReceipt, type ReceiptItem } from './types';
+import { homeCurrency, toMajor, toMinor } from './currency';
+import { fetchRate } from './exchangeRate';
+import { CATEGORIES, newId,type Category, type DraftReceipt, type ReceiptItem } from './types';
 
 /**
  * 小票识别：把照片发给 Claude（Haiku 5.5 能看图），让它按固定格式返回店铺、日期、商品和合计。
@@ -23,6 +25,7 @@ const RECORD_TOOL: Anthropic.Tool = {
       'store',
       'datetime',
       'payment_method',
+      'currency',
       'printed_total',
       'tax_amount',
       'prices_include_tax',
@@ -33,10 +36,11 @@ const RECORD_TOOL: Anthropic.Tool = {
       store: { type: 'string', description: '店名，按小票上印的写（日文就写日文），读不出来写空字符串' },
       datetime: { type: 'string', description: '结账时间，格式 YYYY-MM-DD HH:mm:ss（小票上印了秒就一定写上秒，没有秒写 HH:mm）；没有时间写 YYYY-MM-DD；读不出来写空字符串' },
       payment_method: { type: 'string', enum: [...PAYMENTS], description: '支付方式；看不出来就写 现金' },
-      printed_total: { type: 'integer', description: '小票上印的合计（含税，日元）；读不出来写 0' },
+      currency: { type: 'string', description: '小票金额的币种，ISO 4217 代码，例如 JPY、USD、CNY' },
+      printed_total: { type: 'number', description: '小票上印的合计（含税，用小票的币种）；读不出来写 0' },
       tax_amount: {
-        type: 'integer',
-        description: '小票上印的消费税金额（8% 和 10% 加在一起，日元）；没有印就写 0',
+        type: 'number',
+        description: '小票上印的税额（多个税率加在一起，用小票的币种）；没有印就写 0',
       },
       prices_include_tax: {
         type: 'boolean',
@@ -52,7 +56,7 @@ const RECORD_TOOL: Anthropic.Tool = {
             original_name: { type: 'string', description: '小票上印的商品名，原样照抄（包括半角片假名）' },
             chinese_name: { type: 'string', description: '翻译成简体中文的商品名，保留规格，例如 鸡蛋 10个装' },
             category: { type: 'string', enum: [...CATEGORIES] },
-            price: { type: 'integer', description: '这一行的金额（日元），已减去这件商品的折扣' },
+            price: { type: 'number', description: '这一行的金额（用小票的币种，可以有小数），已减去这件商品的折扣' },
             quantity: { type: 'integer', description: '数量，没写就是 1' },
             confidence: { type: 'number', description: '对这一行读得准不准的把握，0 到 1；字迹模糊或猜的写 0.5 以下' },
           },
@@ -63,11 +67,12 @@ const RECORD_TOOL: Anthropic.Tool = {
 };
 
 const INSTRUCTIONS = [
-  '这是一张日本超市或商店的小票照片。读出上面的内容，调用 record_receipt 记录下来。',
+  '这是一张超市或商店的小票照片（多半是日本的）。读出上面的内容，调用 record_receipt 记录下来。',
   '规则：',
+  '- 币种以货币符号和店铺所在地为准，语言只作参考（英文小票可能是美元，也可能是英镑）。',
   '- 每件商品一行。「値引」「割引」这类折扣行不要单独列出，把金额从它上面那件商品里减掉。',
   '- 不要把 小計、合計、消費税、外税、内税、お預り、お釣り、ポイント 这些行当成商品，items 里只放商品。',
-  '- 商品价格按小票上印的写（税前就写税前价）。消费税金额写在 tax_amount，并用 prices_include_tax 说明价格是否已含税。',
+  '- 商品价格按小票上印的写（税前就写税前价），不要自己加税。消费税金额写在 tax_amount，并用 prices_include_tax 说明价格是否已含税。',
   '- 看不清的字不要瞎编：尽量按看到的写，confidence 写低一些。',
   '- 如果照片不是小票，is_receipt 写 false，items 写空数组。',
 ].join('\n');
@@ -85,17 +90,34 @@ interface RecordedReceipt {
   store: string;
   datetime: string;
   payment_method: string;
+  currency: string;
   printed_total: number;
   tax_amount: number;
   prices_include_tax: boolean;
-  items: {
-    original_name: string;
-    chinese_name: string;
-    category: string;
-    price: number;
-    quantity: number;
-    confidence: number;
-  }[];
+  items: RecordedItem[];
+}
+
+export interface RecordedItem {
+  original_name: string;
+  chinese_name: string;
+  category: string;
+  price: number;
+  quantity: number;
+  confidence: number;
+}
+
+export function toItem(i: RecordedItem): ReceiptItem {
+  const name = i.chinese_name.trim();
+  return {
+    id: newId(),
+    originalName: i.original_name.trim(),
+    translatedName: i.confidence < 0.6 ? `${name}？` : name,
+    category: (CATEGORIES as readonly string[]).includes(i.category) ? (i.category as Category) : '其他',
+    price: Math.round(i.price),
+    quantity: Math.max(1, Math.round(i.quantity || 1)),
+    confidence: Math.max(0, Math.min(1, i.confidence)),
+    productId: null,
+  };
 }
 
 /** 识别一张小票。`base64` 是 JPEG 图片数据（不带 data: 前缀）。 */
@@ -131,30 +153,32 @@ export async function recognizeReceiptImage(base64: string, imageUri: string): P
   const r = call.input as RecordedReceipt;
   if (!r.is_receipt) throw new ClaudeError('照片里好像不是小票，换一张试试。');
 
-  const printedTotal = Math.max(0, Math.round(r.printed_total || 0));
-  const items: ReceiptItem[] = r.items
-    .filter((i) => !isTaxLine(i.original_name) && i.category !== '税')
-    .map((i) => ({
-      id: newId(),
-      originalName: i.original_name.trim(),
-      translatedName: i.confidence < 0.6 ? `${i.chinese_name.trim()}？` : i.chinese_name.trim(),
-      category: (CATEGORIES as readonly string[]).includes(i.category) ? (i.category as Category) : '其他',
-      price: Math.round(i.price),
-      quantity: Math.max(1, Math.round(i.quantity || 1)),
-      confidence: Math.max(0, Math.min(1, i.confidence)),
-      productId: null,
-    }));
+  // 外币小票按最新汇率换成记账货币。
+  const home = homeCurrency();
+  const code = r.currency.trim().toUpperCase() || home;
+  const date = (parseDatetime(r.datetime) ?? new Date()).toISOString();
+  const rate = await fetchRate(code, home, date);
+  if (rate === null) throw new ClaudeError(`拿不到 ${code} 的汇率，检查网络后再试一次。`);
+  const convert = (n: number) => toMinor((n || 0) * rate);
+  const foreign = code !== home;
 
-  const tax = taxToAdd(items, printedTotal, Math.round(r.tax_amount || 0), r.prices_include_tax);
-  if (tax > 0) items.push(taxItem(tax));
+  const printedTotal = Math.max(0, convert(r.printed_total));
+  const lines = r.items
+    .filter((i) => !isTaxLine(i.original_name) && i.category !== '税')
+    .map((i) => ({ ...toItem({ ...i, price: convert(i.price) }), ...(foreign ? { origPrice: i.price } : null) }));
+  // 消费税不单独记一行，按金额比例摊进每件商品里。
+  const items = includeTax(lines, taxToAdd(lines, printedTotal, convert(r.tax_amount), r.prices_include_tax));
+  // 摊进税以后，外币原价也要跟着含税。
+  if (foreign) for (const i of items) i.origPrice = Math.round((toMajor(i.price) / rate) * 100) / 100;
 
   return {
     store: r.store.trim(),
-    date: (parseDatetime(r.datetime) ?? new Date()).toISOString(),
+    date,
     paymentMethod: r.payment_method || '现金',
     imageUri,
     printedTotal,
     items,
+    ...(foreign ? { fx: { code, rate }, origTotal: r.printed_total || undefined } : null),
   };
 }
 
@@ -166,21 +190,24 @@ function isTaxLine(name: string): boolean {
   return /^[(（]?(内|外)?(消費)?税(額|等)?[)）]?(\d+%)?/.test(n) && !/税込|税抜/.test(n);
 }
 
-export function taxItem(price: number): ReceiptItem {
-  return {
-    id: newId(),
-    originalName: '消費税',
-    translatedName: '消费税',
-    category: '税',
-    price,
-    quantity: 1,
-    confidence: 1,
-    productId: null,
-  };
+/** 把税额按金额比例分到每件商品上（最大余数法，保证加起来一日元不差）。 */
+export function includeTax<T extends { price: number }>(items: T[], tax: number): T[] {
+  const base = items.reduce((s, i) => s + Math.max(0, i.price), 0);
+  if (tax <= 0 || base <= 0) return items;
+  const exact = items.map((i) => (Math.max(0, i.price) * tax) / base);
+  const share = exact.map(Math.floor);
+  let left = tax - share.reduce((s, n) => s + n, 0);
+  const order = exact.map((_, i) => i).sort((a, b) => exact[b] - share[b] - (exact[a] - share[a]));
+  for (const i of order) {
+    if (left <= 0) break;
+    share[i] += 1;
+    left -= 1;
+  }
+  return items.map((item, i) => ({ ...item, price: item.price + share[i] }));
 }
 
 /**
- * 需要单独加一行的消费税金额。价格是税前价（外税）时，税要单独算进支出：
+ * 需要摊进商品里的消费税金额。价格是税前价（外税）时，税要算进支出：
  * 优先用小票上印的税额；没读到税额时，如果合计比商品加起来多一点（不超过 10% 的税），就把差额当成税。
  * 价格已含税（内税）时不再加，免得算两遍。
  */

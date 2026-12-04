@@ -7,7 +7,7 @@ import { ReceiptRow } from '@/components/ReceiptRow';
 import { Card, CircleButton, EmptyText, HBar, Icon, Mono, SectionHeader, Tag, TextLink } from '@/components/ui';
 import { addMonths, fmt, percent, sameMonth, startOfMonth, yen } from '@/lib/format';
 import { changeRate, groupTotals, incomesIn, receiptsIn, totalIn } from '@/lib/stats';
-import { GroupPixelIcon } from '@/components/PixelIcon';
+import { CatAvatar, CatEars } from '@/components/Cat';
 import { useStore } from '@/lib/store';
 import type { Income } from '@/lib/types';
 import { makeStyles, useTheme } from '@/lib/useTheme';
@@ -20,7 +20,7 @@ export function HomeScreen({ onShowAll }: { onShowAll: () => void }) {
   const [picking, setPicking] = useState(false);
   const [editing, setEditing] = useState<Income | 'new' | null>(null);
   const theme = useTheme();
-  const { palette, pixel } = theme;
+  const { palette } = theme;
   const styles = useStyles();
   const income = theme.income;
 
@@ -33,10 +33,8 @@ export function HomeScreen({ onShowAll }: { onShowAll: () => void }) {
   const budget = settings.monthlyBudget;
   const remaining = budget - total;
   const maxGroup = Math.max(1, ...groups.map(([, v]) => v));
-  const barColors = [accent, `${accent}B3`, palette.orange, palette.muted, `${palette.muted}B3`];
-  // 像素风格下每个大类用自己的霓虹色。
-  const barColor = (group: string, index: number) =>
-    pixel ? (theme.groupColors[group] ?? accent) : barColors[Math.min(index, barColors.length - 1)];
+  // 每个大类用自己的颜色，和统计页一致。
+  const barColor = (group: string) => theme.groupColors[group] ?? accent;
   // 可选的月份：最近 12 个月，加上所有有小票的月份（比如一年多以前的小票）。
   const months = useMemo(() => {
     const keys = new Map<string, Date>();
@@ -63,12 +61,18 @@ export function HomeScreen({ onShowAll }: { onShowAll: () => void }) {
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: 32, gap: 24 }}
     >
       <View style={styles.topBar}>
-        <View style={{ gap: 6 }}>
-          {pixel ? <Text style={styles.appTitle}>MY LEDGER</Text> : null}
-          <Pressable onPress={() => setPicking(true)} style={styles.monthButton} accessibilityRole="button" accessibilityLabel="切换月份">
-            <Text style={styles.month}>{pixel ? fmt.monthParam(month).replace('-', '.') : fmt.yearMonth(month)}</Text>
-            <Icon name="chevron-down" size={pixel ? 12 : 16} color={pixel ? accent : undefined} />
-          </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+          <CatAvatar size={44} />
+          <View style={{ flexShrink: 1 }}>
+            <Text style={styles.appTitle}>大饼记账</Text>
+            <Pressable onPress={() => setPicking(true)} style={styles.monthButton} accessibilityRole="button" accessibilityLabel="切换月份">
+              <Text style={styles.month}>
+                {fmt.yearMonth(month)}
+                {isCurrentMonth ? ' · 本月' : ''}
+              </Text>
+              <Icon name="chevron-down" size={14} color={palette.secondary} />
+            </Pressable>
+          </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <CircleButton icon="calendar" label="日历" onPress={() => router.push(`/calendar?m=${fmt.monthParam(month)}`)} />
@@ -77,6 +81,7 @@ export function HomeScreen({ onShowAll }: { onShowAll: () => void }) {
         </View>
       </View>
 
+      <View style={{ marginTop: 18 }}>
       <Card large style={{ gap: 14 }}>
         <Text style={styles.caption}>{isCurrentMonth ? '本月收支' : `${fmt.yearMonth(month)}收支`} · 支出</Text>
         <View style={styles.totalRow}>
@@ -102,8 +107,9 @@ export function HomeScreen({ onShowAll }: { onShowAll: () => void }) {
         <HBar
           fraction={budget > 0 ? total / budget : 0}
           color={remaining < 0 ? palette.warning : accent}
-          height={8}
+          height={10}
           gradient={remaining >= 0}
+          paw
         />
         <View style={styles.budgetRow}>
           <Mono size={12} color={palette.secondary}>
@@ -117,6 +123,8 @@ export function HomeScreen({ onShowAll }: { onShowAll: () => void }) {
           </View>
         </View>
       </Card>
+      <CatEars />
+      </View>
 
       <View style={{ gap: 10 }}>
         <SectionHeader title="收入" right={<TextLink title="+ 记一笔" onPress={() => setEditing('new')} />} />
@@ -151,10 +159,10 @@ export function HomeScreen({ onShowAll }: { onShowAll: () => void }) {
         {groups.length > 0 ? (
           <View style={styles.categoryList}>
             {groups.map(([group, value], index) => (
-              <View key={group} style={[styles.categoryRow, pixel && index > 0 ? styles.categoryDivider : null]}>
-                {pixel ? <GroupPixelIcon group={group} size={24} /> : null}
+              <View key={group} style={[styles.categoryRow, index > 0 ? styles.categoryDivider : null]}>
+                <View style={[styles.categoryDot, { backgroundColor: barColor(group) }]} />
                 <Text style={styles.categoryName}>{group}</Text>
-                <HBar fraction={value / maxGroup} color={barColor(group, index)} height={pixel ? 8 : 6} />
+                <HBar fraction={value / maxGroup} color={barColor(group)} height={8} />
                 <Mono size={14} style={styles.categoryValue}>
                   {yen(value)}
                 </Mono>
@@ -223,21 +231,17 @@ export function HomeScreen({ onShowAll }: { onShowAll: () => void }) {
   );
 }
 
-const useStyles = makeStyles(({ palette, pixel, display, accent }) => ({
-  topBar: { flexDirection: 'row', alignItems: pixel ? 'flex-start' : 'center', justifyContent: 'space-between' },
+const useStyles = makeStyles(({ palette, neon, accent }) => ({
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   appTitle: {
-    fontFamily: display,
-    fontSize: 18,
-    color: accent,
-    textShadowColor: accent,
-    textShadowRadius: 10,
-    textShadowOffset: { width: 0, height: 0 },
-    marginTop: 4,
+    fontSize: 20,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    color: palette.text,
+    ...(neon ? { textShadowColor: accent, textShadowRadius: 8, textShadowOffset: { width: 0, height: 0 } } : null),
   },
-  monthButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
-  month: pixel
-    ? { fontFamily: display, fontSize: 15, color: accent, textShadowColor: accent, textShadowRadius: 6 }
-    : { fontSize: 19, fontWeight: '700', color: palette.text },
+  monthButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 28 },
+  month: { fontSize: 12, color: palette.secondary },
   caption: { fontSize: 13, color: palette.secondary },
   totalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   flowRow: {
@@ -251,20 +255,27 @@ const useStyles = makeStyles(({ palette, pixel, display, accent }) => ({
   incomeIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   incomeTitle: { fontSize: 15, fontWeight: '600', color: palette.text },
   budgetRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  // 像素风格下分类放在一张卡片里，每行之间有分隔线（同设计稿）。
-  categoryList: pixel
-    ? { backgroundColor: palette.card, borderRadius: 16, borderWidth: 1, borderColor: palette.divider, paddingHorizontal: 16, paddingVertical: 6 }
-    : { gap: 12 },
-  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: pixel ? 52 : 28 },
-  categoryDivider: { borderTopWidth: 1, borderTopColor: palette.divider },
+  // 分类放在一张卡片里，每行之间有分隔线。
+  categoryList: {
+    backgroundColor: palette.card,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: palette.divider,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+  },
+  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  categoryDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: palette.divider },
+  categoryDot: { width: 10, height: 10, borderRadius: 5 },
   categoryName: { width: 64, fontSize: 14, color: palette.text },
   categoryValue: { width: 86, textAlign: 'right' },
-  backdrop: { flex: 1, backgroundColor: pixel ? palette.backdrop : 'rgba(0,0,0,0.15)' },
+  backdrop: { flex: 1, backgroundColor: palette.backdrop },
   menu: {
     marginHorizontal: 20,
     backgroundColor: palette.card,
     borderRadius: 16,
-    ...(pixel ? { borderWidth: 1, borderColor: accent } : null),
+    borderWidth: 1,
+    borderColor: neon ? accent : palette.divider,
     paddingVertical: 6,
     width: 220,
     maxHeight: 420,

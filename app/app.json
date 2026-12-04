@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "小票记账",
+    "name": "大饼记账",
     "slug": "receipt-lens",
     "scheme": "receiptlens",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F6F4EF",
+    "backgroundColor": "#FBF6EE",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.receiptlens.app.cc34ce",
@@ -36,7 +36,8 @@
           "cameraPermission": "拍摄小票用于识别记账"
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": false

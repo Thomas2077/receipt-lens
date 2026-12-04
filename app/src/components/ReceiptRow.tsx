@@ -3,30 +3,33 @@ import { fmt, yen } from '@/lib/format';
 import { receiptTotal } from '@/lib/stats';
 import { isUncertain, itemsCount, type Receipt } from '@/lib/types';
 import { makeStyles, useTheme } from '@/lib/useTheme';
-import { Card, Icon, Mono, Tag } from './ui';
+import { Card, Mono, Tag } from './ui';
 
+/** 一行小票：左边日期块，中间店名和件数，右边金额（同设计稿的「最近小票」）。 */
 export function ReceiptRow({ receipt, onPress }: { receipt: Receipt; onPress: () => void }) {
   const theme = useTheme();
   const styles = useStyles();
   const needsReview = !receipt.isConfirmed || receipt.items.some(isUncertain);
+  const first = receipt.items[0];
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}>
       <Card style={styles.row}>
-        <View style={styles.icon}>
-          <Icon name="file-text" size={theme.pixel ? 24 : 17} color={theme.accent} />
+        <View style={styles.date}>
+          <Text style={styles.dateText}>{fmt.monthDay(new Date(receipt.date))}</Text>
         </View>
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, gap: 3 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={styles.store} numberOfLines={1}>
               {receipt.store}
             </Text>
             {needsReview ? <Tag text="待确认" /> : null}
           </View>
-          <Text style={styles.meta}>
-            {fmt.monthDay(new Date(receipt.date))} · {itemsCount(receipt.items)} 件商品
+          <Text style={styles.meta} numberOfLines={1}>
+            {first ? `${first.translatedName} 等 ` : ''}
+            {itemsCount(receipt.items)} 件
           </Text>
         </View>
-        <Mono size={16} weight="bold" color={theme.palette.amount} style={theme.glow(theme.palette.amount, 6)}>
+        <Mono size={15} weight="bold" color={theme.palette.amount}>
           {yen(receiptTotal(receipt))}
         </Mono>
       </Card>
@@ -34,17 +37,10 @@ export function ReceiptRow({ receipt, onPress }: { receipt: Receipt; onPress: ()
   );
 }
 
-const useStyles = makeStyles(({ palette, accent, pixel }) => ({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 14 },
-  icon: {
-    width: pixel ? 44 : 36,
-    height: pixel ? 44 : 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: `${accent}1A`,
-    ...(pixel ? { borderWidth: 1.5, borderColor: accent } : null),
-  },
-  store: { fontSize: 15, fontWeight: '600', color: palette.text, flexShrink: 1 },
+const useStyles = makeStyles(({ palette, accent }) => ({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 18 },
+  date: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.chip },
+  dateText: { fontSize: 12, fontWeight: '700', color: accent },
+  store: { fontSize: 14, fontWeight: '700', color: palette.text, flexShrink: 1 },
   meta: { fontSize: 12, color: palette.secondary },
 }));

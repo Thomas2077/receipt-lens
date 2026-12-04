@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import type { Answer, AnswerChart, Segment } from './assistant';
+import { currencyName, homeCurrency, homeInfo, toMajor } from './currency';
 import { addMonths, fmt } from './format';
 import {
   categoryTags,
@@ -75,6 +76,15 @@ const monthOffsetSchema = {
 
 const allTimeSchema = { type: 'boolean', description: 'true = 查全部记录，不限月份（这时忽略 month_offset）' } as const;
 
+/** 给模型看的金额换成「元」：存储用的整数在美元等货币里是「分」。 */
+function toJson(value: unknown): string {
+  return JSON.stringify(value, function (this: unknown, key: string, v: unknown) {
+    if (!/_amount$/.test(key)) return v;
+    if (typeof v === 'number') return toMajor(v);
+    return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, n]) => [k, toMajor(n as number)])) : v;
+  });
+}
+
 /** 告诉模型手里有哪些数据：小票数量、日期范围、有数据的月份、出现过的分类标签。 */
 function dataSummary(receipts: Receipt[]): string {
   if (!receipts.length) return '用户还没有任何小票记录。';
@@ -90,7 +100,8 @@ function dataSummary(receipts: Receipt[]): string {
 
 function systemPrompt(now: Date, receipts: Receipt[]): string {
   return [
-    '你是「小票记账」App 里的 AI 助手。用户住在日本，在超市购物后拍小票记账，金额单位是日元。',
+    '你是「大饼记账」App 里的 AI 助手。用户在超市购物后拍小票记账。',
+    `记账货币是${currencyName(homeCurrency())}（${homeCurrency()}），工具返回的金额都是这个货币。`,
     `今天是 ${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日。`,
     '小票按上面印的购物日期记账，所以有些小票可能是很久以前的。',
     dataSummary(receipts),
@@ -98,7 +109,7 @@ function systemPrompt(now: Date, receipts: Receipt[]): string {
     `首页的大类是：${GROUPS.join('、')}。细分类（标签）有：${CATEGORIES.join('、')}。`,
     '商品名在小票上是日文，用户可能用中文问。关键字可以是中文名、日文名，也可以是分类标签（例如 日用品）。',
     '用户问某类东西买了什么、花了多少，但没说时间时：先用 search_items 查全部记录。用户说了「这个月」「上个月」等时间，就按那个月查；如果那个月没有记录，告诉用户，并说明记录在哪些月份。',
-    '用简体中文回答，1 到 3 句话，口语化。金额写成 ¥3,420 这样的格式，并用 **…** 包起来加粗。不要用标题、列表或表格。',
+    `用简体中文回答，1 到 3 句话，口语化。金额写成 ${homeInfo().symbol}3,420 这样的格式，并用 **…** 包起来加粗。不要用标题、列表或表格。`,
     '如果用户问的和记账无关，简单说明你只能回答支出相关的问题。',
   ].join('\n');
 }
@@ -126,16 +137,16 @@ function makeTools(ctx: Context, onChart: (c: AnswerChart) => void, onUse: (tool
         title: `${fmt.month(month)} · 各分类`,
         bars: groups.map(([g, v], i) => ({ label: g, value: v, highlight: i === 0 })),
       });
-      return JSON.stringify({
+      return toJson({
         month: fmt.yearMonth(month),
-        total_yen: total,
+        total_amount: total,
         receipt_count: receiptsIn(ctx.receipts, month).length,
-        monthly_budget_yen: ctx.budget,
-        remaining_budget_yen: ctx.budget - total,
+        monthly_budget_amount: ctx.budget,
+        remaining_budget_amount: ctx.budget - total,
         days_left_in_month: isCurrent ? daysInMonth - now.getDate() + 1 : 0,
         change_vs_previous_month: changeRate(ctx.receipts, month, now),
         compared_to: isCurrent ? '上月同期' : '上月整月',
-        by_group_yen: Object.fromEntries(groups),
+        by_group_amount: Object.fromEntries(groups),
       });
     },
   });
@@ -167,7 +178,7 @@ function makeTools(ctx: Context, onChart: (c: AnswerChart) => void, onUse: (tool
         const counts = new Map<string, number>();
         for (const i of items) counts.set(i.originalName, (counts.get(i.originalName) ?? 0) + i.quantity);
         return {
-          total_yen: items.reduce((s, i) => s + i.price, 0),
+          total_amount: items.reduce((s, i) => s + i.price, 0),
           purchases: items.length,
           top_items: [...counts.entries()]
             .sort((a, b) => b[1] - a[1])
@@ -181,11 +192,11 @@ function makeTools(ctx: Context, onChart: (c: AnswerChart) => void, onUse: (tool
       onChart({
         title: `${label} · ${isCurrent ? '本月 vs 上月同期' : `${fmt.month(month)} vs ${fmt.month(prevMonth)}`}`,
         bars: [
-          { label: fmt.month(month), value: cur.total_yen, highlight: true },
-          { label: fmt.month(prevMonth), value: prev.total_yen },
+          { label: fmt.month(month), value: cur.total_amount, highlight: true },
+          { label: fmt.month(prevMonth), value: prev.total_amount },
         ],
       });
-      return JSON.stringify({
+      return toJson({
         filter: { category, keyword },
         period: isCurrent ? `${fmt.month(month)}1日到今天` : fmt.yearMonth(month),
         current: cur,
@@ -210,7 +221,7 @@ function makeTools(ctx: Context, onChart: (c: AnswerChart) => void, onUse: (tool
         title: `${month_offset === undefined ? '全部' : fmt.month(monthOf(month_offset))} · 各店铺去的次数`,
         bars: visits.map((v, i) => ({ label: v.store, value: v.visits, highlight: i === 0 })),
       });
-      return JSON.stringify(visits.map((v) => ({ store: v.store, visits: v.visits, total_yen: v.total })));
+      return toJson(visits.map((v) => ({ store: v.store, visits: v.visits, total_amount: v.total })));
     },
   });
 
@@ -235,15 +246,15 @@ function makeTools(ctx: Context, onChart: (c: AnswerChart) => void, onUse: (tool
         bars: cheapest.map((s, i) => ({ label: s.store, value: s.price, highlight: i === 0 })),
       });
       const last = hist[hist.length - 1];
-      return JSON.stringify({
+      return toJson({
         found: true,
         product: { japanese: p.japaneseName, chinese: p.chineseName },
         other_matches: matches.slice(1, 4).map((m) => m.japaneseName),
         period: recent ? '近 6 个月' : `${fmt.yearMonth(anchor)}之前的 6 个月（近 6 个月没买过）`,
         times_bought: hist.length,
-        latest: last ? { price_yen: last.price, store: last.store, date: fmt.full(new Date(last.date)).slice(0, 10) } : null,
+        latest: last ? { price_amount: last.price, store: last.store, date: fmt.full(new Date(last.date)).slice(0, 10) } : null,
         change: priceChange(hist, anchor),
-        latest_price_by_store: cheapest.map((s) => ({ store: s.store, price_yen: s.price })),
+        latest_price_by_store: cheapest.map((s) => ({ store: s.store, price_amount: s.price })),
       });
     },
   });
@@ -267,8 +278,8 @@ function makeTools(ctx: Context, onChart: (c: AnswerChart) => void, onUse: (tool
         .filter((r) => !keyword || receiptMatches(r, keyword))
         .sort((a, b) => receiptTotal(b) - receiptTotal(a))
         .slice(0, 10);
-      return JSON.stringify(
-        list.map((r) => ({ store: r.store, date: fmt.full(new Date(r.date)).slice(0, 10), total_yen: receiptTotal(r), items: r.items.length })),
+      return toJson(
+        list.map((r) => ({ store: r.store, date: fmt.full(new Date(r.date)).slice(0, 10), total_amount: receiptTotal(r), items: r.items.length })),
       );
     },
   });
@@ -302,12 +313,12 @@ function makeTools(ctx: Context, onChart: (c: AnswerChart) => void, onUse: (tool
         title: `${keyword} · 按月份`,
         bars: [...byMonth.entries()].slice(0, 6).map(([m, v], idx) => ({ label: m, value: v, highlight: idx === 0 })),
       });
-      return JSON.stringify({
+      return toJson({
         keyword,
         period: allTime ? '全部记录' : fmt.yearMonth(monthOf(month_offset ?? 0)),
         found: hits.length,
-        total_yen: total,
-        by_month_yen: Object.fromEntries(byMonth),
+        total_amount: total,
+        by_month_amount: Object.fromEntries(byMonth),
         items: hits
           .sort((a, b) => b.r.date.localeCompare(a.r.date))
           .slice(0, 20)
@@ -317,7 +328,7 @@ function makeTools(ctx: Context, onChart: (c: AnswerChart) => void, onUse: (tool
             japanese: i.originalName,
             chinese: i.translatedName,
             tag: i.category,
-            price_yen: i.price,
+            price_amount: i.price,
           })),
       });
     },
