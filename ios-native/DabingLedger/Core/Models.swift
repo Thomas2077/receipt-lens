@@ -1,0 +1,194 @@
+import Foundation
+import SwiftData
+
+let allCategories = ["肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料", "零食", "饮料", "日用品", "交通", "服装", "外食", "税", "其他"]
+let allGroups = ["食材", "零食饮料", "日用品", "交通", "服装", "外食", "其他"]
+let incomeCategories = ["工资", "奖金", "其他"]
+let paymentMethods = ["现金", "信用卡", "PayPay", "交通卡", "电子钱包"]
+let uncertainThreshold = 0.6
+
+func groupOf(_ category: String) -> String {
+    switch category {
+    case "零食", "饮料": return "零食饮料"
+    case "日用品", "交通", "服装", "外食": return category
+    case "税", "其他": return "其他"
+    default: return "食材"
+    }
+}
+
+func newID() -> String { UUID().uuidString.lowercased() }
+
+/// 值类型：和旧版备份 JSON 一一对应，界面和算法都用它。
+struct ReceiptItem: Codable, Identifiable, Hashable {
+    var id = newID()
+    var originalName: String
+    var translatedName: String
+    var category: String = "其他"
+    /// 记账货币的最小单位
+    var price: Int
+    var quantity: Int = 1
+    var confidence: Double = 1
+    var productId: String?
+    var maybeDuplicate: Bool?
+    var origPrice: Double?
+
+    var isUncertain: Bool { confidence < uncertainThreshold }
+    var unitPrice: Int { quantity > 0 ? Int((Double(price) / Double(quantity)).rounded()) : price }
+}
+
+struct Fx: Codable, Hashable {
+    var code: String
+    var rate: Double
+    var rates: [String: Double]?
+}
+
+struct MergeBackup: Codable, Hashable {
+    var at: Date
+    var previous: ReceiptData
+    var removed: [ReceiptData]
+}
+
+/// `indirect`：合并备份里又嵌套着小票。
+struct ReceiptData: Codable, Identifiable, Hashable {
+    var id = newID()
+    var store = ""
+    var date = Date()
+    var paymentMethod = "现金"
+    var imageUri: String?
+    var printedTotal = 0
+    var isConfirmed = true
+    var items: [ReceiptItem] = []
+    private var backupBox: [MergeBackup]?
+    var fx: Fx?
+    var origTotal: Double?
+
+    var mergeBackup: MergeBackup? {
+        get { backupBox?.first }
+        set { backupBox = newValue.map { [$0] } }
+    }
+
+    var total: Int { items.reduce(0) { $0 + $1.price } }
+    var count: Int { items.reduce(0) { $0 + $1.quantity } }
+    var uncertainCount: Int { items.filter(\.isUncertain).count }
+    var totalMatches: Bool { printedTotal == 0 || printedTotal == total }
+    var needsReview: Bool { !isConfirmed || uncertainCount > 0 }
+    /// 本条和合并备份里用到的所有图片。
+    var imageRefs: [String] {
+        var refs = imageUri.map { [$0] } ?? []
+        if let b = mergeBackup { refs += b.previous.imageRefs + b.removed.flatMap(\.imageRefs) }
+        return refs
+    }
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case id, store, date, paymentMethod, imageUri, printedTotal, isConfirmed, items, mergeBackup, fx, origTotal
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        date = try c.decode(Date.self, forKey: .date)
+        store = (try? c.decode(String.self, forKey: .store)) ?? "未知店铺"
+        paymentMethod = (try? c.decode(String.self, forKey: .paymentMethod)) ?? "现金"
+        imageUri = try? c.decode(String.self, forKey: .imageUri)
+        printedTotal = Int(((try? c.decode(Double.self, forKey: .printedTotal)) ?? 0).rounded())
+        isConfirmed = (try? c.decode(Bool.self, forKey: .isConfirmed)) ?? true
+        items = try c.decode([ReceiptItem].self, forKey: .items)
+        backupBox = (try? c.decode(MergeBackup.self, forKey: .mergeBackup)).map { [$0] }
+        fx = try? c.decode(Fx.self, forKey: .fx)
+        origTotal = try? c.decode(Double.self, forKey: .origTotal)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(store, forKey: .store)
+        try c.encode(date, forKey: .date)
+        try c.encode(paymentMethod, forKey: .paymentMethod)
+        try c.encodeIfPresent(imageUri, forKey: .imageUri)
+        try c.encode(printedTotal, forKey: .printedTotal)
+        try c.encode(isConfirmed, forKey: .isConfirmed)
+        try c.encode(items, forKey: .items)
+        try c.encodeIfPresent(mergeBackup, forKey: .mergeBackup)
+        try c.encodeIfPresent(fx, forKey: .fx)
+        try c.encodeIfPresent(origTotal, forKey: .origTotal)
+    }
+}
+
+struct OrigAmount: Codable, Hashable {
+    var code: String
+    var rate: Double
+    var rates: [String: Double]?
+    var amount: Double
+}
+
+struct IncomeData: Codable, Identifiable, Hashable {
+    var id = newID()
+    var amount: Int
+    var date = Date()
+    var category = "工资"
+    var note = ""
+    var orig: OrigAmount?
+}
+
+// MARK: - SwiftData
+
+/// 小票整条存成一份 JSON（商品、汇率、合并备份都跟着走），另存日期用于排序。
+@Model final class ReceiptRecord {
+    @Attribute(.unique) var id: String
+    var date: Date
+    var store: String
+    var payload: Data
+
+    init(_ r: ReceiptData) {
+        id = r.id
+        date = r.date
+        store = r.store
+        payload = (try? JSONEncoder().encode(r)) ?? Data()
+    }
+
+    var value: ReceiptData? { try? JSONDecoder().decode(ReceiptData.self, from: payload) }
+
+    func update(_ r: ReceiptData) {
+        date = r.date
+        store = r.store
+        payload = (try? JSONEncoder().encode(r)) ?? payload
+    }
+}
+
+@Model final class IncomeRecord {
+    @Attribute(.unique) var id: String
+    var amount: Int
+    var date: Date
+    var category: String
+    var note: String
+    var orig: Data?
+
+    init(_ i: IncomeData) {
+        id = i.id
+        amount = i.amount
+        date = i.date
+        category = i.category
+        note = i.note
+        orig = i.orig.flatMap { try? JSONEncoder().encode($0) }
+    }
+
+    var value: IncomeData {
+        IncomeData(id: id, amount: amount, date: date, category: category, note: note,
+                   orig: orig.flatMap { try? JSONDecoder().decode(OrigAmount.self, from: $0) })
+    }
+
+    func update(_ i: IncomeData) {
+        amount = i.amount
+        date = i.date
+        category = i.category
+        note = i.note
+        orig = i.orig.flatMap { try? JSONEncoder().encode($0) }
+    }
+}
+
+@Model final class IgnoredPair {
+    @Attribute(.unique) var key: String
+    init(key: String) { self.key = key }
+}

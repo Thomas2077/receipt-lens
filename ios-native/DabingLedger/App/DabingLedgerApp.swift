@@ -1,0 +1,142 @@
+import SwiftData
+import SwiftUI
+
+@main struct DabingLedgerApp: App {
+    @State private var store: Store
+
+    init() {
+        // 打不开数据库时宁可停下，也不要悄悄用空库覆盖。
+        let container = try! ModelContainer(for: ReceiptRecord.self, IncomeRecord.self, IgnoredPair.self)
+        _store = State(initialValue: Store(context: container.mainContext))
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(store)
+                .environment(Inbox.shared)
+                .environment(\.locale, Locale(identifier: "zh_CN"))
+                .tint(store.theme.accent)
+                .preferredColorScheme(store.cyber ? .dark : .light)
+        }
+    }
+}
+
+enum Route: Hashable {
+    case receipt(String), calendar(Date), stats(Date), settings, duplicates
+}
+
+/// 全屏流程：拍小票 / 上传截图 / 确认页。
+enum Flow: Identifiable {
+    case scan
+    case screenshots(Data?)
+    case confirm(Draft)
+    var id: String {
+        switch self {
+        case .scan: "scan"
+        case .screenshots(let d): "shots-\(d?.count ?? 0)"
+        case .confirm(let d): "confirm-\(d.receipt.id)"
+        }
+    }
+}
+
+/// 确认页要的草稿。
+struct Draft {
+    var receipt: ReceiptData
+    var isEdit = false
+    var photos: [UIImage] = []
+    /// 确认保存时才写进 Documents。
+    var newImage: Data?
+}
+
+struct RootView: View {
+    @Environment(Store.self) private var store
+    @Environment(Inbox.self) private var inbox
+    @State private var tab = 0
+    @State private var path: [Route] = []
+    @State private var flow: Flow?
+    @State private var chatting = false
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            VStack(spacing: 0) {
+                Group {
+                    switch tab {
+                    case 0: HomeView(path: $path, showAll: { tab = 2 })
+                    case 1: PricesView()
+                    default: DetailsView(path: $path)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+                bottomBar
+            }
+            .background(store.theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .receipt(let id): ReceiptDetailView(id: id) { flow = .confirm($0) }
+                case .calendar(let month): CalendarView(month: month, path: $path)
+                case .stats(let month): StatsView(month: month, path: $path)
+                case .settings: SettingsView(path: $path)
+                case .duplicates: DuplicatesView(path: $path)
+                }
+            }
+        }
+        .foregroundStyle(store.theme.text)
+        .fullScreenCover(item: $flow) { current in
+            NavigationStack {
+                switch current {
+                case .scan: ScanView(flow: $flow)
+                case .screenshots(let shot): ScreenshotsView(flow: $flow, shot: shot)
+                case .confirm(let draft):
+                    ConfirmView(draft: draft, retake: { flow = .scan }) { saved in
+                        flow = nil
+                        // 保存后打开详情，让人看到确实存好了。
+                        if let saved, !draft.isEdit { path = [.receipt(saved)] }
+                    }
+                }
+            }
+            .id(current.id)
+            .foregroundStyle(store.theme.text)
+        }
+        .sheet(isPresented: $chatting) { NavigationStack { AssistantView() } }
+        .onChange(of: inbox.shot, initial: true) {
+            guard let shot = inbox.shot else { return }
+            inbox.shot = nil
+            chatting = false
+            flow = .screenshots(shot)
+        }
+    }
+
+    private var bottomBar: some View {
+        HStack {
+            item("首页", "house", tab == 0) { tab = 0 }
+            item("价格", "chart.line.uptrend.xyaxis", tab == 1) { tab = 1 }
+            Button { flow = .scan } label: {
+                VStack(spacing: 2) {
+                    Image(systemName: "pawprint.fill").font(.title2)
+                    Text("扫小票").font(.system(size: 10, weight: .bold))
+                }
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 64)
+                .background(store.theme.warning, in: .circle)
+            }
+            .frame(maxWidth: .infinity)
+            item("跟大饼聊", "message", false) { chatting = true }
+            item("明细", "list.bullet", tab == 2) { tab = 2 }
+        }
+        .padding(.top, 6)
+        .background(store.theme.card.ignoresSafeArea(edges: .bottom))
+    }
+
+    private func item(_ title: String, _ icon: String, _ selected: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 20))
+                Text(title).font(.system(size: 11, weight: selected ? .bold : .regular))
+            }
+            .foregroundStyle(selected ? store.theme.accent : store.theme.secondary)
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+    }
+}
