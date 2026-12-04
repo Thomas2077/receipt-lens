@@ -64,39 +64,28 @@
 
 | 部分 | 用到的东西 |
 | --- | --- |
-| App | React Native 0.88、Expo SDK 58、Expo Router、TypeScript |
-| 识别和 AI 助手 | Claude Haiku 5.5（`@anthropic-ai/sdk`，工具调用） |
-| 本地存储 | expo-sqlite（键值存储）、expo-file-system（小票照片） |
-| 图表和图标 | react-native-svg（饼图、折线图、像素图标） |
-| 字体 | IBM Plex Mono；像素风格用 VT323 和 Press Start 2P |
+| App | Swift、SwiftUI（iOS 17 及以上） |
+| 识别和 AI 助手 | 默认 Claude Haiku 5.5，也可以选 OpenAI、Gemini、DeepSeek 或兼容 OpenAI 的接口 |
+| 本机能力 | Vision（截图 OCR）、App Intents（快捷指令）、Speech（按住说话） |
+| 本地存储 | SwiftData；小票照片存在 App 的 Documents；API Key 存钥匙串 |
+| 图表 | Swift Charts |
 
 ## 快速开始
 
-需要 Node.js 22.13 及以上，iPhone 上装好 **Expo Go**。
+用 Xcode 打开 `ios-native/DabingLedger.xcodeproj`，在 Signing 里换成自己的开发团队，选模拟器或 iPhone 运行。
 
-```bash
-cd app
-npm install
-cp .env.example .env.local   # 填入 Claude API Key（不填也能用，只是拍照后要手动录入）
-npx expo start
-```
-
-用 iPhone 相机扫终端里的二维码，就会在 Expo Go 里打开。手机和电脑要连同一个 Wi-Fi。
-
-想装成独立 App（用 Xcode 和免费 Apple ID）、或者了解更多细节，看 [app/README.md](app/README.md)。
-
-> **关于 API Key**：`EXPO_PUBLIC_` 开头的变量会被打包进 App，现在的做法只适合自己用。要发布给别人用，需要把调用 Claude 的部分放到后台。
+打开 App 后到「设置」里填自己的 API Key 并选模型。不填也能用，只是拍照后要手动录入。
 
 ## 目录结构
 
 ```
 receipt-lens/
-├── app/                 # iPhone App（Expo / React Native）
-│   └── src/
-│       ├── app/         # 页面（Expo Router）：首页、拍小票、确认、日历、统计、设置……
-│       ├── screens/     # 首页、价格、明细三个标签页
-│       ├── components/  # 卡片、按钮、图表、像素图标等组件
-│       └── lib/         # 数据存储、统计、Claude 调用、备份、重复检测、主题
+├── ios-native/          # iPhone App（Swift / SwiftUI）
+│   └── DabingLedger/
+│       ├── App/         # 入口、主题
+│       ├── Core/        # 数据模型、存储、统计
+│       ├── Services/    # 模型调用、识别、语音、快捷指令
+│       └── Views/       # 页面和组件
 ├── ms/                  # 后台服务（Spring Boot，开发中，App 目前不依赖它）
 ├── specs/               # 后台的需求和设计文档（Spec Kit）
 └── doc/
@@ -106,5 +95,5 @@ receipt-lens/
 
 ## 说明
 
-- 现在只在 iPhone（Expo Go 和自签名安装）上用过，没有上架 App Store。
-- 网页预览（`npx expo start --web`）只用来看界面，数据存在浏览器的 localStorage 里，没有拍照和文件功能。
+- 现在只用开发签名装在 iPhone 上用过，没有上架 App Store。
+- 上面的截图和部分功能描述来自之前的 React Native 版，还没有按原生版更新。

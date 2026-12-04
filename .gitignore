@@ -1,2 +1,5 @@
 .DS_Store
 .env
+.env.local
+# 旧版 JS 工程留在本机的内容（依赖、构建产物、本地配置）
+/app/
