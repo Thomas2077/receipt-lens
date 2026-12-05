@@ -247,7 +247,7 @@ private struct BatchEditor: View {
             }
             DatePicker("时间", selection: $entry.date)
             if !entry.isIncome {
-                Labeled("分类") { Chips(options: allCategories, selected: { $0 == entry.category }) { entry.category = $0 } }
+                Labeled("分类") { CategoryChips(selected: entry.category) { entry.category = $0 } }
             }
         }
     }

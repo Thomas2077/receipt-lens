@@ -343,7 +343,7 @@ struct ItemEditor: View {
                     .frame(width: 100)
             }
             if inForeign, let fx { Text("≈ \(Money.format(price))（汇率 \(fx.rate)）").font(.caption) }
-            Labeled("分类") { Chips(options: allCategories, selected: { $0 == category }) { category = $0 } }
+            Labeled("分类") { CategoryChips(selected: category) { category = $0 } }
         }
         .onAppear {
             name = item.originalName

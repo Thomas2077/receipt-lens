@@ -53,6 +53,33 @@ struct Chips: View {
     }
 }
 
+/// 分类选择，末尾的「＋」可以自己加一个。
+struct CategoryChips: View {
+    var selected: String
+    var pick: (String) -> Void
+    @State private var adding = false
+    @State private var name = ""
+    private static let plus = "＋ 添加"
+
+    var body: some View {
+        Chips(options: allCategories + [Self.plus], selected: { $0 == selected }) { option in
+            if option == Self.plus {
+                name = ""
+                adding = true
+            } else {
+                pick(option)
+            }
+        }
+        .alert("添加分类", isPresented: $adding) {
+            TextField("例如 情绪进食", text: $name)
+            Button("取消", role: .cancel) {}
+            Button("添加") { if let added = CustomCategories.add(name) { pick(added) } }
+        } message: {
+            Text("最多 8 个字")
+        }
+    }
+}
+
 /// 自动换行排列。
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8

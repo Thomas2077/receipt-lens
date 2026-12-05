@@ -1,8 +1,27 @@
 import Foundation
 import SwiftData
 
-let allCategories = ["肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料", "零食", "饮料", "日用品", "交通", "服装", "外食", "税", "其他"]
-let allGroups = ["食材", "零食饮料", "日用品", "交通", "服装", "外食", "其他"]
+let builtinCategories = ["肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料", "零食", "饮料", "日用品", "交通", "服装", "外食", "税", "其他"]
+private let builtinGroups = ["食材", "零食饮料", "日用品", "交通", "服装", "外食", "其他"]
+
+/// 用户自己加的分类。
+enum CustomCategories {
+    private static let key = "customCategories"
+    static var all: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+    /// 返回实际使用的名字；空白返回 nil，重名直接用已有的。
+    static func add(_ name: String) -> String? {
+        let n = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(8))
+        if n.isEmpty { return nil }
+        if !builtinCategories.contains(n) && !builtinGroups.contains(n) && !all.contains(n) {
+            UserDefaults.standard.set(all + [n], forKey: key)
+        }
+        return n
+    }
+}
+
+var allCategories: [String] { builtinCategories + CustomCategories.all }
+/// 自定义分类在统计里单独算一类。
+var allGroups: [String] { builtinGroups + CustomCategories.all }
 let incomeCategories = ["工资", "奖金", "其他"]
 let paymentMethods = ["现金", "信用卡", "PayPay", "交通卡", "电子钱包"]
 let uncertainThreshold = 0.6
@@ -12,7 +31,8 @@ func groupOf(_ category: String) -> String {
     case "零食", "饮料": return "零食饮料"
     case "日用品", "交通", "服装", "外食": return category
     case "税", "其他": return "其他"
-    default: return "食材"
+    case "肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料": return "食材"
+    default: return allGroups.contains(category) ? category : "其他"
     }
 }
 
