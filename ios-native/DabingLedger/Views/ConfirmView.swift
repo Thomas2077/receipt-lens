@@ -14,9 +14,14 @@ struct ConfirmView: View {
     @State private var viewing = false
     @State private var expanded = false
     @State private var removed: [ReceiptItem]?
-    @State private var duplicateCandidates: [ReceiptData] = []
+    @State private var duplicates: Found?
     @State private var pendingConfirmed = true
-    @State private var showDuplicates = false
+
+    /// 弹窗用 `sheet(item:)` 带着数据打开；分开存开关的话第一次弹出会拿到空列表。
+    private struct Found: Identifiable {
+        let id = UUID()
+        var candidates: [ReceiptData]
+    }
     @State private var askDiscard = false
     @State private var askKeepOverlaps = false
 
@@ -200,11 +205,11 @@ struct ConfirmView: View {
                 removed = nil
             }
         }
-        .sheet(isPresented: $showDuplicates) {
-            DuplicateSheet(incoming: receipt, candidates: duplicateCandidates) { target, name in
+        .sheet(item: $duplicates) { found in
+            DuplicateSheet(incoming: receipt, candidates: found.candidates) { target, name in
                 finish(mergeInto: target, storeName: name)
             } keepBoth: {
-                finish(notDuplicateOf: duplicateCandidates.map(\.id))
+                finish(notDuplicateOf: found.candidates.map(\.id))
             }
         }
         .fullScreenCover(isPresented: $viewing) { PhotoViewer(images: photos) }
@@ -262,8 +267,7 @@ struct ConfirmView: View {
         if !draft.isEdit {
             let found = Duplicates.find(for: receipt, in: store.receipts, ignored: store.ignored)
             if !found.isEmpty {
-                duplicateCandidates = found
-                showDuplicates = true
+                duplicates = Found(candidates: found)
                 return
             }
         }
@@ -438,6 +442,21 @@ private struct CurrencyEditor: View {
     }
 }
 
+/// Git 分支合并图标（和旧版一样的 git-merge）。
+private struct GitMergeIcon: Shape {
+    func path(in rect: CGRect) -> Path {
+        let u = rect.width / 24
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * u, y: rect.minY + y * u) }
+        return Path { path in
+            path.addEllipse(in: CGRect(origin: p(3, 3), size: CGSize(width: 6 * u, height: 6 * u)))
+            path.addEllipse(in: CGRect(origin: p(15, 15), size: CGSize(width: 6 * u, height: 6 * u)))
+            path.move(to: p(6, 21))
+            path.addLine(to: p(6, 9))
+            path.addCurve(to: p(15, 18), control1: p(6, 14), control2: p(10, 18))
+        }
+    }
+}
+
 private struct DuplicateSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -477,9 +496,16 @@ private struct DuplicateSheet: View {
                         }
                         TextField("店名", text: $name).fieldBox(theme)
                     }
-                    Button("合并（替换旧记录）", systemImage: "arrow.triangle.merge") {
+                    Button {
                         dismiss()
                         merge(target.id, name)
+                    } label: {
+                        HStack(spacing: 8) {
+                            GitMergeIcon()
+                                .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                                .frame(width: 18, height: 18)
+                            Text("合并（替换旧记录）")
+                        }
                     }
                     .buttonStyle(BigButtonStyle(theme: theme, filled: true))
                 }

@@ -181,6 +181,7 @@ enum Recognition {
         - 每件商品一行。折扣行不单独列出，从上面那件商品里减掉。
         - 小計、合計、消費税、お預り、お釣り、ポイント 这些行不是商品。
         - 价格按小票印的写，不要自己加税；税额写在 tax_amount，并用 prices_include_tax 说明。
+        - 商品行带「外」「外8」或合计比小计多出税额时是税前价格，prices_include_tax 写 false；「内消費税」只是说明合计里含多少税，不代表单价含税。
         - 看不清不要瞎编，confidence 写低一些。
         - 不是小票时 is_receipt 写 false，items 写空数组。
         """

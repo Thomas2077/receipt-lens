@@ -1,5 +1,46 @@
 import SwiftUI
 
+/// 赛博风格：整屏叠一层很淡的虚线横纹，上下游走、忽明忽暗，不挡点击。
+private struct NeonGrid: ViewModifier {
+    @Environment(Store.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.overlay {
+            if store.cyber {
+                TimelineView(.animation(minimumInterval: 1 / 20, paused: reduceMotion)) { time in
+                    let t = reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate
+                    Canvas { context, size in
+                        draw(context, size, t)
+                    }
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func draw(_ context: GraphicsContext, _ size: CGSize, _ t: Double) {
+        // 虚线横线整体上下游走，相邻两组错开明暗。
+        let gap: CGFloat = 8
+        let drift = CGFloat(sin(t * 0.9)) * 14
+        for group in 0..<2 {
+            var lines = Path()
+            for y in stride(from: CGFloat(group) * gap - gap * 4, through: size.height + gap * 4, by: gap * 2) {
+                lines.move(to: CGPoint(x: 0, y: y + drift))
+                lines.addLine(to: CGPoint(x: size.width, y: y + drift))
+            }
+            let glow = 0.14 + 0.07 * sin(t * 3 + Double(group) * .pi)
+            context.stroke(lines, with: .color(Color(hex: 0xA894FF).opacity(glow)),
+                           style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+        }
+    }
+}
+
+extension View {
+    func neonGrid() -> some View { modifier(NeonGrid()) }
+}
+
 /// 小节标题：前面有个猫爪。
 struct SectionTitle: View {
     @Environment(Store.self) private var store
@@ -7,8 +48,16 @@ struct SectionTitle: View {
     init(_ title: String) { self.title = title }
     var body: some View {
         HStack(spacing: 6) {
-            Paw(size: 18, color: store.theme.accent)
+            if store.cyber {
+                VStack(spacing: 3) {
+                    ForEach(0..<3, id: \.self) { _ in Rectangle().frame(width: 18, height: 3) }
+                }
+                .foregroundStyle(Color(hex: 0xFF3DA8))
+            } else {
+                Paw(size: 18, color: store.theme.accent)
+            }
             Text(title).font(.system(size: 16, weight: .bold))
+                .foregroundStyle(store.cyber ? Color(hex: 0xFF3DA8) : store.theme.text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

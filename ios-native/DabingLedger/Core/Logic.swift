@@ -104,7 +104,8 @@ enum Stats {
         var map: [String: Product] = [:]
         for r in list.sorted(by: { $0.date < $1.date }) {
             for i in r.items {
-                guard let key = i.productId else { continue }
+                // 税不是商品，不进价格追踪（旧记录里可能有）。
+                guard let key = i.productId, i.category != "税", !Tax.isTaxLine(i.originalName) else { continue }
                 var p = map[key] ?? Product(id: key, name: i.originalName, chineseName: i.translatedName, category: i.category, history: [])
                 p.history.append(PricePoint(store: r.store, date: r.date, price: i.unitPrice))
                 p.category = i.category
@@ -231,11 +232,16 @@ enum Tax {
     }
     /// 价格是税前时要摊进去的税额。
     static func amount(_ items: [ReceiptItem], printedTotal: Int, tax: Int, included: Bool) -> Int {
-        if included { return 0 }
-        if tax > 0 { return tax }
         let sum = items.reduce(0) { $0 + $1.price }
         let diff = printedTotal - sum
-        return printedTotal > 0 && diff > 0 && diff <= Int((Double(sum) * 0.1).rounded(.up)) + 2 ? diff : 0
+        let plausible = diff > 0 && diff <= Int((Double(sum) * 0.1).rounded(.up)) + 2
+        // 商品加起来已经等于合计，就不能再加一次税。
+        if printedTotal > 0 && diff == 0 { return 0 }
+        // 差额正好是印的税额：不管模型怎么说，价格都是税前的。
+        if printedTotal > 0 && plausible && tax > 0 && abs(diff - tax) <= 2 { return diff }
+        if included { return 0 }
+        if tax > 0 { return tax }
+        return printedTotal > 0 && plausible ? diff : 0
     }
     /// 按金额比例分摊（最大余数法）。
     static func include(_ items: [ReceiptItem], tax: Int) -> [ReceiptItem] {

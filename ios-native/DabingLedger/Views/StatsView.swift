@@ -1,6 +1,75 @@
 import Charts
 import SwiftUI
 
+/// 饼图四周的分类名和占比，用细线连到对应扇区。扇区从 12 点方向顺时针排。
+private struct PieLabels: View {
+    @Environment(Store.self) private var store
+    var rows: [GroupRow]
+    var radius: CGFloat
+
+    private struct Mark: Identifiable {
+        var id: String
+        var share: Double
+        var angle: Double
+        var right: Bool
+        var y: CGFloat
+    }
+
+    /// y 是相对圆心的位置；同一侧的标签至少隔开一个标签高。
+    private var marks: [Mark] {
+        let total = Double(rows.reduce(0) { $0 + $1.value })
+        guard total > 0 else { return [] }
+        var sum = 0.0
+        let all = rows.map { row -> Mark in
+            let angle = (sum + Double(row.value) / 2) / total * 2 * .pi - .pi / 2
+            sum += Double(row.value)
+            return Mark(id: row.group, share: Double(row.value) / total, angle: angle,
+                        right: cos(angle) >= 0, y: CGFloat(sin(angle)) * (radius + 14))
+        }
+        return [true, false].flatMap { side -> [Mark] in
+            var list = all.filter { $0.right == side }.sorted { $0.y < $1.y }
+            let gap: CGFloat = 30
+            for i in list.indices.dropFirst() { list[i].y = max(list[i].y, list[i - 1].y + gap) }
+            // 往下挤出界了再从底部往回推。
+            var limit = radius + 28
+            for i in list.indices.reversed() {
+                list[i].y = min(list[i].y, limit)
+                limit = list[i].y - gap
+            }
+            return list
+        }
+    }
+
+    var body: some View {
+        let theme = store.theme
+        GeometryReader { geo in
+            let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+            ForEach(marks) { m in
+                let side: CGFloat = m.right ? 1 : -1
+                let start = CGPoint(x: center.x + CGFloat(cos(m.angle)) * (radius - 4), y: center.y + CGFloat(sin(m.angle)) * (radius - 4))
+                let elbow = CGPoint(x: center.x + CGFloat(cos(m.angle)) * (radius + 12), y: center.y + m.y)
+                let end = CGPoint(x: center.x + side * (radius + 18), y: center.y + m.y)
+                Path { p in
+                    p.move(to: start)
+                    p.addLine(to: elbow)
+                    p.addLine(to: end)
+                }
+                .stroke(theme.color(m.id), lineWidth: 1)
+                VStack(alignment: m.right ? .leading : .trailing, spacing: 0) {
+                    Text(m.id)
+                    Text(m.share < 0.01 ? "<1%" : "\(Int((m.share * 100).rounded()))%").foregroundStyle(theme.secondary)
+                }
+                .font(.caption2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(width: max(0, geo.size.width / 2 - radius - 22), alignment: m.right ? .leading : .trailing)
+                .position(x: end.x + side * (geo.size.width / 2 - radius - 18) / 2, y: end.y)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 /// 月度分类饼图、年度趋势、年度汇总。
 struct StatsView: View {
     @Environment(Store.self) private var store
@@ -65,6 +134,8 @@ struct StatsView: View {
             }
             .frame(maxWidth: .infinity)
         }
+        SavingsCard(month: month)
+        FlowCard(month: month, rows: rows) { group = $0 }
         Card {
             Chart(rows.filter { $0.value > 0 }) { row in
                 SectorMark(angle: .value("金额", row.value), innerRadius: .ratio(0.64), angularInset: 1.5)
@@ -89,7 +160,9 @@ struct StatsView: View {
                     Amount(value: active?.value ?? total, size: 22)
                 }
             }
-            .frame(height: 220)
+            .frame(width: 170, height: 170)
+            .frame(maxWidth: .infinity, minHeight: 250)
+            .overlay { PieLabels(rows: rows.filter { $0.value > 0 }, radius: 85) }
         }
         if !rows.isEmpty {
             Card {

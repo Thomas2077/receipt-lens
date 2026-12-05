@@ -107,6 +107,12 @@ struct PricesView: View {
         } label: {
             Card {
                 HStack {
+                    if store.cyber {
+                        PixelShape(rows: Pixel.category(p.category))
+                            .fill(store.theme.accent)
+                            .frame(width: 24, height: 24)
+                            .padding(.trailing, 6)
+                    }
                     VStack(alignment: .leading) {
                         Text(p.name).lineLimit(1)
                         Text("\(p.chineseName) · \(p.category) · \(p.history.count) 次").font(.caption).foregroundStyle(store.theme.secondary)

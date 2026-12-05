@@ -60,10 +60,12 @@ struct HomeView: View {
                            color: remaining < 0 ? theme.warning : theme.accent, height: 10, gradient: remaining >= 0, paw: true)
                         .padding(.vertical, 6)
                     HStack {
-                        Text("预算 \(Money.format(store.monthlyBudget))")
+                        Text("预算")
+                        Amount(value: store.monthlyBudget, size: 12)
                         Spacer()
-                        Text("\(remaining >= 0 ? "还剩" : "超支") \(Money.format(abs(remaining)))")
+                        Text(remaining >= 0 ? "还剩" : "超支")
                             .foregroundStyle(remaining >= 0 ? theme.text : theme.warning)
+                        Amount(value: abs(remaining), size: 12, color: remaining >= 0 ? theme.text : theme.warning)
                     }
                     .font(.caption)
                 }
@@ -89,7 +91,11 @@ struct HomeView: View {
                                     Text("\(Fmt.monthDay(income.date)) \(income.note)").font(.caption).foregroundStyle(theme.secondary)
                                 }
                                 Spacer()
-                                Text("+\(Money.format(income.amount))").font(theme.number(16)).foregroundStyle(theme.income)
+                                HStack(spacing: 2) {
+                                    Text("+").font(theme.number(16)).foregroundStyle(theme.income)
+                                    Amount(value: income.amount, size: 16, color: theme.income)
+                                }
+                                .fixedSize()
                             }
                         }
                     }
@@ -150,9 +156,7 @@ struct HomeView: View {
     }
     private func header(_ title: String, _ link: String, _ action: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
-            Paw(size: 18, color: store.theme.accent)
-            Text(title).font(.headline)
-            Spacer()
+            SectionTitle(title)
             Button(link, action: action).font(.subheadline)
         }
     }

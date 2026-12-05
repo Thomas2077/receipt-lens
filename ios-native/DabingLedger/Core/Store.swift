@@ -44,6 +44,10 @@ enum Images {
     var monthlyBudget: Int {
         didSet { defaults.set(monthlyBudget, forKey: "monthlyBudget") }
     }
+    /// 固定月收入，0 表示没设置。只用来算储蓄率，不生成收入记录。
+    var monthlyIncome: Int {
+        didSet { defaults.set(monthlyIncome, forKey: "monthlyIncome") }
+    }
     var cyber: Bool {
         didSet { defaults.set(cyber, forKey: "cyber") }
     }
@@ -57,6 +61,7 @@ enum Images {
         Money.home = code
         let budget = UserDefaults.standard.integer(forKey: "monthlyBudget")
         monthlyBudget = budget > 0 ? budget : Money.minor(Double(Money.info(code).budget), code)
+        monthlyIncome = UserDefaults.standard.integer(forKey: "monthlyIncome")
         cyber = UserDefaults.standard.bool(forKey: "cyber")
         defaults.set(code, forKey: "currency")
         reload()
@@ -188,7 +193,9 @@ enum Images {
         let budget = max(1, (Money.major(monthlyBudget, from) * budgetRate).rounded())
         newReceipts.forEach { put($0) }
         newIncomes.forEach { put($0) }
+        let salary = Money.major(monthlyIncome, from) * budgetRate
         currency = to
+        monthlyIncome = Money.minor(salary.rounded(), to)
         monthlyBudget = Money.minor(budget, to)
         commit()
     }
@@ -202,6 +209,7 @@ enum Images {
     func clearAll() {
         receipts.flatMap(\.imageRefs).forEach(Images.delete)
         wipe()
+        monthlyIncome = 0
         let device = Money.device
         if device != currency {
             currency = device

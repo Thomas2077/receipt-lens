@@ -23,12 +23,25 @@ struct Amount: View {
     var size: CGFloat = 15
     var color: Color?
     var body: some View {
-        Text(Money.format(value))
-            .font(store.theme.number(size))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .foregroundStyle(color ?? store.theme.text)
-            .shadow(color: store.cyber && size >= 24 ? Color(hex: 0xFF3DA8) : .clear, radius: 8)
+        let text = Money.format(value)
+        Group {
+            if store.cyber, let rows = Pixel.text(text) {
+                let height = size * 0.75
+                let ratio = CGFloat(rows[0].count) / 7
+                // 放不下时按比例缩小。
+                PixelShape(rows: rows)
+                    .aspectRatio(ratio, contentMode: .fit)
+                    .frame(maxWidth: height * ratio, maxHeight: height)
+                    .accessibilityLabel(text)
+            } else {
+                Text(text)
+                    .font(store.theme.number(size))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+        }
+        .foregroundStyle(color ?? store.theme.text)
+        .shadow(color: store.cyber && size >= 24 ? Color(hex: 0xFF3DA8) : .clear, radius: 8)
     }
 }
 

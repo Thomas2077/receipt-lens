@@ -86,6 +86,7 @@ struct RootView: View {
             }
         }
         .foregroundStyle(store.theme.text)
+        .neonGrid()
         .fullScreenCover(item: $flow) { current in
             NavigationStack {
                 switch current {
@@ -108,8 +109,9 @@ struct RootView: View {
             }
             .id(current.id)
             .foregroundStyle(store.theme.text)
+            .neonGrid()
         }
-        .sheet(isPresented: $chatting) { NavigationStack { AssistantView() } }
+        .sheet(isPresented: $chatting) { NavigationStack { AssistantView() }.neonGrid() }
         .onChange(of: inbox.shot, initial: true) {
             guard let shot = inbox.shot else { return }
             inbox.shot = nil
@@ -129,7 +131,9 @@ struct RootView: View {
                 }
                 .foregroundStyle(store.cyber ? store.theme.background : .white)
                 .frame(width: 64, height: 64)
-                .background(store.cyber ? Color(hex: 0xFF3DA8) : store.theme.warning, in: .circle)
+                .background(store.cyber
+                    ? AnyShapeStyle(LinearGradient(colors: [Color(hex: 0xFF3DA8), Color(hex: 0x22E6F2)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    : AnyShapeStyle(store.theme.warning), in: .circle)
                 .overlay(Circle().stroke(store.cyber ? store.theme.accent : .clear, lineWidth: 2))
                 .shadow(color: (store.cyber ? Color(hex: 0xFF3DA8) : store.theme.warning).opacity(0.4), radius: 10, y: store.cyber ? 0 : 6)
             }
@@ -150,7 +154,10 @@ struct RootView: View {
     private func item(_ title: String, _ icon: String, _ selected: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
-                if selected && title == "首页" {
+                if store.cyber {
+                    PixelShape(rows: title == "首页" ? Pixel.home : title == "明细" ? Pixel.list : title == "价格" ? Pixel.bars : Pixel.chat)
+                        .frame(width: 22, height: 22)
+                } else if selected && title == "首页" {
                     Paw(size: 22, color: store.theme.accent)
                 } else {
                     Image(systemName: icon).font(.system(size: 20)).frame(height: 22)
