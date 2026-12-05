@@ -1,11 +1,13 @@
 import PhotosUI
 import SwiftUI
 
-/// 拍小票 / 相册 / 手动录入。
+/// 拍小票 / 相册导入 / 手动录入。
 struct ScanView: View {
     @Environment(Store.self) private var store
     @Binding var flow: Flow?
-    @State private var picked: PhotosPickerItem?
+    var openSettings: () -> Void
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var needsKey = false
     @State private var camera = false
     @State private var busy = false
     @State private var success = false
@@ -24,9 +26,7 @@ struct ScanView: View {
                     .background(store.theme.card, in: .rect(cornerRadius: 20))
                     .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(store.theme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6])))
                 Text("把整张小票放进画面，光线充足效果更好").font(.subheadline).foregroundStyle(store.theme.secondary)
-                if !LLM.configured {
-                    Text("拍照识别需要模型 API Key（设置里填写）。没有 Key 时可以上传支付账单截图，或手动记账。").font(.caption).foregroundStyle(store.theme.warning)
-                }
+                Text("支持小票照片，PayPay、支付宝、微信账单截图").font(.caption).foregroundStyle(store.theme.secondary)
                 if let error {
                     Text(error).font(.caption).foregroundStyle(store.theme.warning)
                     if let failed { Button("改为手动录入") { manual(failed) } }
@@ -34,19 +34,26 @@ struct ScanView: View {
             }
             Spacer()
             if !busy {
-                if LLM.configured {
-                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                        Button("拍照", systemImage: "camera") { camera = true }
-                            .buttonStyle(BigButtonStyle(theme: store.theme, filled: true))
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button {
+                        if LLM.configured { camera = true } else { needsKey = true }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "camera")
+                            Text("拍照")
+                            if !LLM.configured {
+                                Text("（需要 API Key）").font(.footnote).foregroundStyle(store.theme.accent)
+                            }
+                        }
                     }
-                    PhotosPicker(selection: $picked, matching: .images) {
-                        Label("从相册选择", systemImage: "photo")
-                    }
-                    .buttonStyle(BigButtonStyle(theme: store.theme))
+                    .buttonStyle(BigButtonStyle(theme: store.theme, filled: LLM.configured))
                 }
-                Button("上传截图", systemImage: "square.and.arrow.up") { flow = .screenshots(nil) }
-                    .buttonStyle(BigButtonStyle(theme: store.theme, filled: !LLM.configured))
+                PhotosPicker(selection: $picked, maxSelectionCount: ScreenshotsView.maxShots, selectionBehavior: .ordered, matching: .images) {
+                    Label("从相册导入", systemImage: "photo")
+                }
+                .buttonStyle(BigButtonStyle(theme: store.theme, filled: !LLM.configured))
                 Button("不拍照，手动记一笔") { manual(nil) }
+                Button("背面双击记账怎么设置") { flow = .screenshots(nil) }.font(.footnote)
             }
         }
         .controlSize(.large)
@@ -58,18 +65,62 @@ struct ScanView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭", systemImage: "xmark") { flow = nil } } }
         .fullScreenCover(isPresented: $camera) { CameraPicker { recognize($0) }.ignoresSafeArea() }
+        .alert("拍照需要 API Key", isPresented: $needsKey) {
+            Button("去设置", action: openSettings)
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("在设置里填写后才能识别拍下的小票。支付账单截图不用 Key，可以从相册导入。")
+        }
         .onChange(of: picked) {
-            guard let item = picked else { return }
-            picked = nil
+            guard !picked.isEmpty else { return }
+            let items = picked
+            picked = []
+            // 苹果的截屏是 PNG，相机照片是 HEIC / JPEG。
+            let screenshot = items.count > 1 || items[0].supportedContentTypes.contains(.png)
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    recognize(image)
-                } else {
-                    error = "图片读取失败"
+                var images: [UIImage] = []
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { images.append(image) }
                 }
+                if images.count == items.count { importImages(images, screenshot: screenshot) } else { error = "有图片读取失败" }
             }
         }
         .onDisappear { task?.cancel() }
+    }
+
+    /// 相册里选的图：先在本机认支付账单，认不出再交给模型。
+    private func importImages(_ images: [UIImage], screenshot: Bool) {
+        busy = true
+        error = nil
+        failed = nil
+        task = Task {
+            do {
+                if let entries = try await Importer.bill(images) {
+                    flow = .batch(entries, rates: [:])
+                    return
+                }
+                guard LLM.configured else {
+                    failed = images[0]
+                    throw AppError("没认出账单。识别小票需要 API Key，也可以手动记一笔。")
+                }
+                if !screenshot {
+                    // 不是小票（比如转存成 JPEG 的订单截图）就按截图再认一次。
+                    if let jpeg = Images.jpeg(images[0]), let receipt = try? await Recognition.receipt(jpeg) {
+                        try Task.checkCancellation()
+                        flow = .confirm(Draft(receipt: receipt, photos: images, newImage: jpeg))
+                        return
+                    }
+                    try Task.checkCancellation()
+                }
+                let receipt = try await Importer.screenshots(images, currency: store.currency, cnyRate: 0)
+                try Task.checkCancellation()
+                flow = .confirm(Draft(receipt: receipt, photos: images, newImage: Images.jpeg(images[0])))
+            } catch {
+                self.error = error.localizedDescription
+                if failed == nil { failed = images[0] }
+                busy = false
+            }
+        }
     }
 
     private func manual(_ image: UIImage?) {
@@ -98,7 +149,33 @@ struct ScanView: View {
     }
 }
 
-/// 上传截图：本机识别文字，只把文字发给模型。
+private enum Importer {
+    /// 支付账单在本机解析（有 Key 时再让模型分类）；不是账单返回 nil。日语优先时三种账单认得最准。
+    static func bill(_ images: [UIImage]) async throws -> [BillParser.Entry]? {
+        var shots: [[String]] = []
+        for image in images {
+            shots.append(try await OCR.read(image, languages: OCR.languages(for: "JPY")).components(separatedBy: "\n"))
+        }
+        try Task.checkCancellation()
+        guard let entries = BillParser.parse(shots) else { return nil }
+        guard !entries.isEmpty else { throw AppError("没认到完整的交易记录。截图里要能看到金额和时间。") }
+        guard LLM.configured else { return entries }
+        let sorted = await Recognition.categorize(entries)
+        try Task.checkCancellation()
+        return sorted
+    }
+
+    /// 本机识别文字，只把文字发给模型。
+    static func screenshots(_ images: [UIImage], currency: String, cnyRate: Double) async throws -> ReceiptData {
+        var texts: [String] = []
+        // OCR 用原图。
+        for image in images { texts.append(try await OCR.read(image, languages: OCR.languages(for: currency))) }
+        guard !texts.joined().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw AppError("截图里没识别到文字") }
+        return try await Recognition.screenshots(texts, cnyRate: cnyRate)
+    }
+}
+
+/// 上传截图（快捷指令和背面双击进来的页面）。
 struct ScreenshotsView: View {
     static let maxShots = 8
     @Environment(Store.self) private var store
@@ -130,7 +207,9 @@ struct ScreenshotsView: View {
                         }
                         if !edited && !rate.isEmpty { Text("这是最新汇率。不改的话按下单当天的汇率换算") }
                     }
-                    Text("PayPay、支付宝、微信支付的账单列表：全部在手机上识别，一次记多笔。")
+                    Text(LLM.configured
+                         ? "PayPay、支付宝、微信支付的账单列表：手机上识别，一次记多笔；只把商家名发给模型分类。"
+                         : "PayPay、支付宝、微信支付的账单列表：全部在手机上识别，一次记多笔。")
                     if LLM.configured {
                         Text("订单、小票等其他截图：手机识别文字后，只把文字发给模型。")
                     } else {
@@ -191,25 +270,14 @@ struct ScreenshotsView: View {
         let manual = edited ? Double(rate.replacingOccurrences(of: ",", with: ".")) ?? 0 : 0
         task = Task {
             do {
-                // 支付账单先在本机解析；日语优先时三种账单认得最准。
-                var shots: [[String]] = []
-                for image in images {
-                    shots.append(try await OCR.read(image, languages: OCR.languages(for: "JPY")).components(separatedBy: "\n"))
-                }
-                try Task.checkCancellation()
-                if let entries = BillParser.parse(shots) {
-                    guard !entries.isEmpty else { throw AppError("没认到完整的交易记录。截图里要能看到金额和时间。") }
+                if let entries = try await Importer.bill(images) {
                     flow = .batch(entries, rates: manual > 0 && store.currency != "CNY" ? ["CNY": manual] : [:])
                     return
                 }
                 guard LLM.configured else {
                     throw AppError("认不出这张截图。没有 API Key 时只支持 PayPay、支付宝、微信支付的账单列表截图；淘宝订单请改传支付宝或微信账单。")
                 }
-                var texts: [String] = []
-                // OCR 用原图。
-                for image in images { texts.append(try await OCR.read(image, languages: OCR.languages(for: store.currency))) }
-                guard !texts.joined().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw AppError("截图里没识别到文字") }
-                let receipt = try await Recognition.screenshots(texts, cnyRate: manual)
+                let receipt = try await Importer.screenshots(images, currency: store.currency, cnyRate: manual)
                 try Task.checkCancellation()
                 flow = .confirm(Draft(receipt: receipt, photos: images, newImage: Images.jpeg(images[0])))
             } catch {

@@ -89,7 +89,7 @@ struct RootView: View {
         .fullScreenCover(item: $flow) { current in
             NavigationStack {
                 switch current {
-                case .scan: ScanView(flow: $flow)
+                case .scan: ScanView(flow: $flow) { flow = nil; path = [.settings] }
                 case .screenshots(let shot): ScreenshotsView(flow: $flow, shot: shot)
                 case .batch(let entries, let rates):
                     BatchView(entries: entries, manualRates: rates, close: { flow = nil }) {

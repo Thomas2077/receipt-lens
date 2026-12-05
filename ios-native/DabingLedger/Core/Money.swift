@@ -129,18 +129,24 @@ extension Date {
 /// 欧洲央行参考汇率。只发送币种和日期。
 enum Rates {
     static func fetch(from: String, to: String, date: Date? = nil) async -> Double? {
-        if from == to { return 1 }
+        await fetchDated(from: from, to: to, date: date)?.rate
+    }
+
+    /// 同时返回牌价实际是哪一天的（周末、节假日会沿用之前的）。
+    static func fetchDated(from: String, to: String, date: Date? = nil) async -> (rate: Double, day: String)? {
+        if from == to { return (1, Fmt.day(date ?? Date())) }
         guard from.range(of: "^[A-Z]{3}$", options: .regularExpression) != nil else { return nil }
         let day = date.map { $0 < Date() ? Fmt.day($0) : "latest" } ?? "latest"
         guard let url = URL(string: "https://api.frankfurter.dev/v1/\(day)?base=\(from)&symbols=\(to)") else { return nil }
-        struct Response: Decodable { let rates: [String: Double] }
+        struct Response: Decodable { let date: String; let rates: [String: Double] }
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
-              let rate = try? JSONDecoder().decode(Response.self, from: data).rates[to], rate > 0
+              let body = try? JSONDecoder().decode(Response.self, from: data),
+              let rate = body.rates[to], rate > 0
         else { return nil }
-        return rate
+        return (rate, body.date)
     }
 }
 

@@ -16,9 +16,13 @@ struct BatchView: View {
     }
 
     @State private var rows: [Row]
+    /// 手动改过的汇率，同样按「币种-日期」
     @State private var typed: [String: String] = [:]
     /// 按「币种-日期」查到的汇率
     @State private var fetched: [String: Double] = [:]
+    /// 牌价实际的日期
+    @State private var quotedDay: [String: String] = [:]
+    @State private var showAllDays = false
     @State private var loading = true
     @State private var editing: Row?
     @State private var prepared = false
@@ -31,8 +35,13 @@ struct BatchView: View {
         self.done = done
     }
 
-    private var foreign: [String] {
-        Set(rows.map { $0.entry.source.currency }).filter { $0 != store.currency }.sorted()
+    /// 需要换算的「币种 + 交易日」，新的在前。
+    private var days: [BillParser.Entry] {
+        var seen: Set<String> = []
+        return rows.map(\.entry)
+            .filter { $0.source.currency != store.currency }
+            .sorted { $0.date > $1.date }
+            .filter { seen.insert(rateKey($0)).inserted }
     }
     private var chosen: [Row] { rows.filter(\.checked) }
     private var ready: Bool { !chosen.isEmpty && chosen.allSatisfy { rate($0.entry) != nil } }
@@ -42,7 +51,7 @@ struct BatchView: View {
     private func rate(_ e: BillParser.Entry) -> Double? {
         let code = e.source.currency
         if code == store.currency { return 1 }
-        if let text = typed[code], !text.isEmpty {
+        if let text = typed[rateKey(e)], !text.isEmpty {
             return Double(text.replacingOccurrences(of: ",", with: ".")).flatMap { $0 > 0 ? $0 : nil }
         }
         return fetched[rateKey(e)]
@@ -59,16 +68,7 @@ struct BatchView: View {
                 Text("认出 \(rows.count) 笔。收款默认不勾；点一笔可以修改。")
                     .font(.subheadline).foregroundStyle(theme.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                ForEach(foreign, id: \.self) { code in
-                    HStack {
-                        Text("1 \(Money.name(code)) =")
-                        TextField("按每笔当天",text: Binding(get: { typed[code] ?? "" }, set: { typed[code] = $0 }))
-                            .keyboardType(.decimalPad)
-                            .fieldBox(theme)
-                        Text(Money.name(store.currency))
-                    }
-                    .font(.subheadline)
-                }
+                if !days.isEmpty { rateCard }
                 if !loading && chosen.contains(where: { rate($0.entry) == nil }) {
                     Text("拿不到汇率，请手动填写").font(.subheadline).foregroundStyle(theme.warning)
                 }
@@ -104,13 +104,48 @@ struct BatchView: View {
         .task {
             if !prepared {
                 prepared = true
-                for (code, value) in manualRates { typed[code] = String(value) }
+                for e in days {
+                    if let value = manualRates[e.source.currency] { typed[rateKey(e)] = String(value) }
+                }
                 for i in rows.indices where isRecorded(rows[i].entry) {
                     rows[i].duplicate = true
                     rows[i].checked = false
                 }
             }
             await fetchRates()
+        }
+    }
+
+    private var rateCard: some View {
+        let theme = store.theme
+        let all = days
+        return Card {
+            Text("汇率 · 按交易日（换成\(Money.name(store.currency))）").font(.subheadline.bold())
+            ForEach(showAllDays ? all : Array(all.prefix(3)), id: \.date) { e in
+                let key = rateKey(e)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("\(Fmt.monthDay(e.date)) · 1 \(Money.name(e.source.currency)) =")
+                        Spacer()
+                        TextField(loading ? "查询中" : "请填写", text: Binding(
+                            get: { typed[key] ?? fetched[key].map { String(format: "%.6g", $0) } ?? "" },
+                            set: { typed[key] = $0 }))
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .fieldBox(theme)
+                            .frame(width: 120)
+                    }
+                    .font(.subheadline)
+                    if typed[key] == nil, let day = quotedDay[key], day != Fmt.day(e.date) {
+                        Text("当天没有牌价，用的是 \(day.suffix(5).replacingOccurrences(of: "-", with: "/")) 的汇率")
+                            .font(.caption).foregroundStyle(theme.warning)
+                    }
+                }
+            }
+            if all.count > 3 {
+                Button(showAllDays ? "收起" : "显示全部 \(all.count) 天") { showAllDays.toggle() }
+                    .font(.subheadline)
+            }
         }
     }
 
@@ -183,7 +218,9 @@ struct BatchView: View {
             let e = row.entry
             let key = rateKey(e)
             if e.source.currency == store.currency || fetched[key] != nil { continue }
-            fetched[key] = await Rates.fetch(from: e.source.currency, to: store.currency, date: e.date)
+            let quote = await Rates.fetchDated(from: e.source.currency, to: store.currency, date: e.date)
+            fetched[key] = quote?.rate
+            quotedDay[key] = quote?.day
         }
         loading = false
     }

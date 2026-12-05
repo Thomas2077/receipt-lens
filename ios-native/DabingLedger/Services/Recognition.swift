@@ -137,6 +137,36 @@ enum Recognition {
         return rate
     }
 
+    // MARK: - 支付账单分类
+
+    /// 金额和时间用本机解析的结果，这里只发商家名让模型分类。失败时保留本机的分类。
+    static func categorize(_ entries: [BillParser.Entry]) async -> [BillParser.Entry] {
+        let expenses = entries.indices.filter { !entries[$0].isIncome }
+        guard !expenses.isEmpty else { return entries }
+        let line: JSON = [
+            "index": field("integer", "清单里的编号"),
+            "category": field("string", values: allCategories),
+        ]
+        let list = expenses.map { "\($0). \(entries[$0].name)" }.joined(separator: "\n")
+        let instructions = """
+        上面是支付账单里的商家或商品名（手机 OCR 得到，可能有错字或被截断）。给每一条选一个最合适的分类，调用 record_categories 记录。
+        - 餐厅、咖啡店、外卖算 外食；看不出来写 其他。
+        """
+        guard let r = try? await LLM.extract(
+            tool: ["name": "record_categories", "description": "记录每笔账单的分类", "strict": true,
+                   "input_schema": object(["items": ["type": "array", "items": object(line)] as JSON])],
+            content: [["type": "text", "text": list], ["type": "text", "text": instructions]],
+            maxTokens: 4000)
+        else { return entries }
+        var result = entries
+        for item in r["items"] as? [JSON] ?? [] {
+            let i = (item["index"] as? NSNumber)?.intValue ?? -1
+            let category = string(item["category"])
+            if expenses.contains(i) && allCategories.contains(category) { result[i].category = category }
+        }
+        return result
+    }
+
     // MARK: - 小票照片
 
     static func receipt(_ jpeg: Data) async throws -> ReceiptData {
