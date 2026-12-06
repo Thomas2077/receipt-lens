@@ -19,8 +19,8 @@ struct SettingsView: View {
     var tab = 0
 
     static let tabs: [(name: String, icon: String)] = [
-        ("外观", "paintpalette"), ("记账", "yensign.circle"), ("账本", "books.vertical"),
-        ("固定收支", "repeat"), ("大饼", "sparkles"), ("数据", "externaldrive"),
+        ("外观", "paintpalette"), ("收支", "yensign.circle"), ("账本", "receipt"),
+        ("大饼", "sparkles"), ("数据", "externaldrive"),
     ]
 
     var body: some View {
@@ -37,6 +37,8 @@ struct SettingsView: View {
                 }
                 }
                 if tab == 1 {
+                Card { RecurringSection() }
+                Card {
                 Labeled("记账货币\(busy ? "（正在处理…）" : "")") {
                     Chips(options: Money.all.map(\.name), selected: { $0 == Money.name(store.currency) }) { name in
                         let code = Money.all.first { $0.name == name }?.code
@@ -54,10 +56,10 @@ struct SettingsView: View {
                 }
                 CategoryBudgetSection()
                 }
+                }
                 if tab == 2 { LedgerSection() }
-                if tab == 3 { RecurringSection() }
-                if tab == 4 { ModelSettings() }
-                if tab == 5 {
+                if tab == 3 { ModelSettings() }
+                if tab == 4 {
                 Labeled("备份（共 \(store.allReceipts.count) 张小票、\(store.incomes.count) 笔收入，只保存在这台手机上。删除 App 或换手机前请先导出）") {
                     Button("导出备份", systemImage: "square.and.arrow.up") { askExport = true }
                         .buttonStyle(BigButtonStyle(theme: theme))

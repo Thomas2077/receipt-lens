@@ -24,7 +24,7 @@ import SwiftUI
 }
 
 enum Route: Hashable {
-    case receipt(String), calendar(Date), stats(Date), settings(Int), duplicates, help
+    case receipt(String), calendar(Date), stats(Date), settings(Int), duplicates, help, about
 }
 
 /// 全屏流程：拍小票 / 上传截图 / 确认页。
@@ -131,19 +131,21 @@ struct RootView: View {
             Spacer()
             // 横线下面是应用本身的信息，和上面的设置分开。
             Rectangle().fill(theme.divider).frame(height: 1).padding(.vertical, 8)
-            Button {
-                var instant = Transaction()
-                instant.disablesAnimations = true
-                withTransaction(instant) { drawer = false; dragX = 0 }
-                path = [.help]
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "questionmark.circle").font(.system(size: 18)).frame(width: 28)
-                    Text("帮助").font(.system(size: 15, weight: .semibold))
-                    Spacer()
+            ForEach([("帮助", "questionmark.circle", Route.help), ("大饼是谁", "pawprint", Route.about)], id: \.0) { title, icon, route in
+                Button {
+                    var instant = Transaction()
+                    instant.disablesAnimations = true
+                    withTransaction(instant) { drawer = false; dragX = 0 }
+                    path = [route]
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: icon).font(.system(size: 18)).frame(width: 28)
+                        Text(title).font(.system(size: 15, weight: .semibold))
+                        Spacer()
+                    }
+                    .frame(height: 44)
+                    .contentShape(Rectangle())
                 }
-                .frame(height: 44)
-                .contentShape(Rectangle())
             }
             Text("大饼记账 \(Self.version)")
                 .font(.caption).foregroundStyle(theme.secondary)
@@ -230,6 +232,7 @@ struct RootView: View {
                 case .settings(let tab): SettingsView(path: $path, tab: tab)
                 case .duplicates: DuplicatesView(path: $path)
                 case .help: HelpView()
+                case .about: AboutView()
                 }
             }
         }
@@ -243,7 +246,7 @@ struct RootView: View {
         .fullScreenCover(item: $flow) { current in
             NavigationStack {
                 switch current {
-                case .scan: ScanView(flow: $flow) { flow = nil; path = [.settings(4)] }
+                case .scan: ScanView(flow: $flow) { flow = nil; path = [.settings(3)] }
                 case .screenshots(let shot): ScreenshotsView(flow: $flow, shot: shot)
                 case .batch(let entries, let rates):
                     BatchView(entries: entries, manualRates: rates, close: { flow = nil }) {

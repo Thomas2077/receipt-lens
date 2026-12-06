@@ -28,6 +28,7 @@ private struct ProviderForm: View {
     @State private var models: [String] = []
     @State private var loading = false
     @State private var error: String?
+    @State private var poweringUp = false
 
     /// 列表太长时，按输入框里的字筛选。
     private var shown: [String] {
@@ -60,6 +61,12 @@ private struct ProviderForm: View {
                     provider.saveKey(key)
                     key = ""
                     hasKey = provider.apiKey != nil
+                    if hasKey {
+                        // 盖上来的动画自己做，系统的上滑动画关掉。
+                        var instant = Transaction()
+                        instant.disablesAnimations = true
+                        withTransaction(instant) { poweringUp = true }
+                    }
                 }
                 .buttonStyle(BigButtonStyle(theme: theme))
                 .disabled(key.isEmpty)
@@ -85,6 +92,10 @@ private struct ProviderForm: View {
                 Text("账单内容会发给你选的服务商。拍小票需要能看图片的模型。")
                     .font(.caption).foregroundStyle(theme.secondary)
             }
+        }
+        .fullScreenCover(isPresented: $poweringUp) {
+            PowerUpView { poweringUp = false }
+                .presentationBackground(.clear)
         }
         .onAppear {
             base = provider.customBase
