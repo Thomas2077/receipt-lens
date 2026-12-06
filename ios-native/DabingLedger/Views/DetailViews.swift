@@ -11,7 +11,8 @@ struct ReceiptDetailView: View {
 
     var body: some View {
         let theme = store.theme
-        if let r = store.receipts.first(where: { $0.id == id }) {
+        // 在所有账本里找，免得小票属于别的账本时被误报成「已经删除」。
+        if let r = store.allReceipts.first(where: { $0.id == id }) {
             List {
                 Section {
                     Text("\(Fmt.fullSec(r.date)) · \(r.paymentMethod)").font(.caption)

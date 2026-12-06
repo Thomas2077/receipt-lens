@@ -34,7 +34,27 @@ enum Images {
     // 必须一直持有容器：context 不会替我们留住它，容器一释放，下次读写就崩溃。
     @ObservationIgnored private let container: ModelContainer
     private var context: ModelContext { container.mainContext }
-    private(set) var receipts: [ReceiptData] = []
+    /// 所有账本的小票。
+    private(set) var allReceipts: [ReceiptData] = []
+    /// 正在看的账本里的小票，App 里几乎所有页面都用这个。
+    var receipts: [ReceiptData] {
+        guard let current = currentLedger else {
+            // 个人账本：自己的，加上设了「计入个人账本」的那些账本。
+            let included = Set(ledgers.filter(\.includedInPersonal).map(\.id))
+            return allReceipts.filter { $0.ledger == nil || included.contains($0.ledger!) }
+        }
+        return allReceipts.filter { $0.ledger == current }
+    }
+    /// 除了个人账本以外的账本，和正在看的那本（空是个人账本）。不在备份的设置里。
+    var ledgers: [Ledger] {
+        didSet {
+            Store.saveLedgers(ledgers)
+            if !ledgers.contains(where: { $0.id == currentLedger }) { currentLedger = nil }
+        }
+    }
+    var currentLedger: String? {
+        didSet { defaults.set(currentLedger, forKey: "currentLedger") }
+    }
     private(set) var incomes: [IncomeData] = []
     private(set) var ignored: Set<String> = []
 
@@ -60,6 +80,10 @@ enum Images {
     var accounts: [Account] {
         didSet { Store.saveAccounts(accounts) }
     }
+    /// 账户用到的汇率，写成 "CNY>JPY"，换了网络也能沿用上次的。
+    var fxRates: [String: Double] = (UserDefaults.standard.dictionary(forKey: "fxRates") as? [String: Double]) ?? [:] {
+        didSet { defaults.set(fxRates, forKey: "fxRates") }
+    }
     var cyber: Bool {
         didSet { defaults.set(cyber, forKey: "cyber") }
     }
@@ -77,6 +101,10 @@ enum Images {
         cyber = UserDefaults.standard.bool(forKey: "cyber")
         recurring = Store.loadRecurring()
         accounts = Store.loadAccounts()
+        let savedLedgers = Store.loadLedgers()
+        ledgers = savedLedgers
+        let savedCurrent = UserDefaults.standard.string(forKey: "currentLedger")
+        currentLedger = savedLedgers.contains { $0.id == savedCurrent } ? savedCurrent : nil
         categoryBudgets = UserDefaults.standard.data(forKey: "categoryBudgets").flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]
         defaults.set(code, forKey: "currency")
         reload()
@@ -90,14 +118,17 @@ enum Images {
     }
 
     private func reload() {
-        receipts = records(ReceiptRecord.self).compactMap(\.value).sorted { $0.date > $1.date }
+        allReceipts = records(ReceiptRecord.self).compactMap(\.value).sorted { $0.date > $1.date }
         incomes = records(IncomeRecord.self).map(\.value).sorted { $0.date > $1.date }
         ignored = Set(records(IgnoredPair.self).map(\.key))
         publishToday()
     }
 
     private func commit() {
-        try? context.save()
+        do { try context.save() } catch {
+            // 保存失败就再试一次，不要悄悄丢掉。
+            try? context.save()
+        }
         reload()
     }
 
@@ -116,9 +147,14 @@ enum Images {
     // MARK: - 小票
 
     @discardableResult
-    func save(_ draft: ReceiptData, confirmed: Bool, mergeInto: String? = nil, store: String? = nil, notDuplicateOf: [String] = [], trackPrices: Bool = true) -> ReceiptData {
+    func save(_ draft: ReceiptData, confirmed: Bool, mergeInto: String? = nil, store: String? = nil, notDuplicateOf: [String] = [], trackPrices: Bool = true, personal: Bool = false, keepLedger: Bool = false) -> ReceiptData {
         var r = draft
-        let target = receipts.first { $0.id == mergeInto }
+        // 新记的小票进当前账本；已经存在的保持原来的账本。自动记的固定支出一律进个人账本。
+        // 确认页里用户自己选过账本的（keepLedger），就按选的来。
+        if keepLedger { if personal { r.ledger = nil } }
+        else if let old = allReceipts.first(where: { $0.id == r.id }) { r.ledger = old.ledger }
+        else { r.ledger = personal ? nil : currentLedger }
+        let target = allReceipts.first { $0.id == mergeInto }
         if let target {
             r.id = target.id
             r.date = target.date
@@ -136,18 +172,30 @@ enum Images {
         put(r)
         insertIgnored(notDuplicateOf.isEmpty ? [] : Duplicates.pairs([r.id] + notDuplicateOf))
         commit()
+        // 就算这张小票以前被删除过，点保存也要真的存进去：没存上就再写一次。
+        if !allReceipts.contains(where: { $0.id == r.id }) {
+            put(r)
+            commit()
+        }
         return r
     }
 
+    func deleteReceipts(inLedger id: String) {
+        let doomed = allReceipts.filter { $0.ledger == id }
+        doomed.flatMap(\.imageRefs).forEach(Images.delete)
+        remove(Set(doomed.map(\.id)))
+        commit()
+    }
+
     func deleteReceipt(_ id: String) {
-        receipts.first { $0.id == id }?.imageRefs.forEach(Images.delete)
+        allReceipts.first { $0.id == id }?.imageRefs.forEach(Images.delete)
         remove([id])
         commit()
     }
 
     func merge(keep: String, remove ids: [String], store: String) {
-        guard var r = receipts.first(where: { $0.id == keep }) else { return }
-        let removed = receipts.filter { ids.contains($0.id) && $0.id != keep }
+        guard var r = allReceipts.first(where: { $0.id == keep }) else { return }
+        let removed = allReceipts.filter { ids.contains($0.id) && $0.id != keep }
         let previous = r
         if !store.trimmingCharacters(in: .whitespaces).isEmpty { r.store = store }
         r.mergeBackup = MergeBackup(at: Date(), previous: previous, removed: removed)
@@ -157,7 +205,7 @@ enum Images {
     }
 
     func undoMerge(_ id: String) {
-        guard let current = receipts.first(where: { $0.id == id }), let b = current.mergeBackup else { return }
+        guard let current = allReceipts.first(where: { $0.id == id }), let b = current.mergeBackup else { return }
         let restored = [b.previous] + b.removed
         let used = Set(restored.flatMap(\.imageRefs))
         if let image = current.imageUri, !used.contains(image) { Images.delete(image) }
@@ -204,7 +252,7 @@ enum Images {
         }
         let budgetRate = try await lookup(from, to, nil)
         var newReceipts: [ReceiptData] = []
-        for r in receipts { newReceipts.append(try await Convert.receipt(r, from: from, to: to) { try await lookup($0, $1, $2) }) }
+        for r in allReceipts { newReceipts.append(try await Convert.receipt(r, from: from, to: to) { try await lookup($0, $1, $2) }) }
         var newIncomes: [IncomeData] = []
         for i in incomes { newIncomes.append(try await Convert.income(i, from: from, to: to) { try await lookup($0, $1, $2) }) }
         let budget = max(1, (Money.major(monthlyBudget, from) * budgetRate).rounded())
@@ -220,7 +268,14 @@ enum Images {
         }
         accounts = accounts.map { a in
             var b = a
+            // 有自己货币的账户（微信、支付宝）金额不变，只有跟随记账货币的才换算。
+            guard a.currency == nil else { return b }
             b.balance = Money.minor((Money.major(a.balance, from) * budgetRate * 100).rounded() / 100, to)
+            return b
+        }
+        ledgers = ledgers.map { l in
+            var b = l
+            b.budget = Money.minor((Money.major(l.budget, from) * budgetRate).rounded(), to)
             return b
         }
         categoryBudgets = categoryBudgets.mapValues { Money.minor((Money.major($0, from) * budgetRate).rounded(), to) }
@@ -235,7 +290,8 @@ enum Images {
     }
 
     func clearAll() {
-        receipts.flatMap(\.imageRefs).forEach(Images.delete)
+        allReceipts.flatMap(\.imageRefs).forEach(Images.delete)
+        ledgers = []
         wipe()
         monthlyIncome = 0
         recurring = []
@@ -254,14 +310,14 @@ enum Images {
     func exportBackup(includeImages: Bool) throws -> URL {
         var images: [String: String] = [:]
         if includeImages {
-            for ref in Set(receipts.flatMap(\.imageRefs)) {
+            for ref in Set(allReceipts.flatMap(\.imageRefs)) {
                 if let data = try? Data(contentsOf: Images.url(ref)) { images[ref] = data.base64EncodedString() }
             }
         }
         let file = BackupFile(
-            app: "receipt-lens", schemaVersion: 1, exportedAt: Date(), receipts: receipts, incomes: incomes,
+            app: "receipt-lens", schemaVersion: 1, exportedAt: Date(), receipts: allReceipts, incomes: incomes,
             settings: .init(monthlyBudget: monthlyBudget, accent: "green", currency: currency),
-            ignoredDuplicates: Array(ignored), images: images)
+            ignoredDuplicates: Array(ignored), images: images, ledgers: ledgers)
         let url = URL.temporaryDirectory.appending(path: "backup_\(Fmt.day(Date()))\(includeImages ? "_images" : "").json")
         try BackupFile.encoder.encode(file).write(to: url)
         return url
@@ -269,7 +325,7 @@ enum Images {
 
     func importBackup(_ file: BackupFile, replace: Bool) throws -> (receipts: Int, incomes: Int) {
         let incoming = file.settings?.currency ?? "JPY"
-        let hasData = !receipts.isEmpty || !incomes.isEmpty
+        let hasData = !allReceipts.isEmpty || !incomes.isEmpty
         if !replace && hasData && incoming != currency {
             throw AppError("备份是\(Money.name(incoming))记的账，和现在的货币不同，不能合并。可以选「覆盖现有数据」。")
         }
@@ -281,10 +337,13 @@ enum Images {
             currency = incoming
             if replace, let budget = file.settings?.monthlyBudget { monthlyBudget = max(1, budget) }
         }
-        let haveReceipts = Set(receipts.map(\.id)), haveIncomes = Set(incomes.map(\.id))
+        // 备份里的账本合并进来，没有对应账本的小票就退回个人账本。
+        for ledger in file.ledgers ?? [] where !ledgers.contains(where: { $0.id == ledger.id }) { ledgers.append(ledger) }
+        let haveReceipts = Set(allReceipts.map(\.id)), haveIncomes = Set(incomes.map(\.id))
         let newReceipts = file.receipts.filter { !haveReceipts.contains($0.id) }
         let newIncomes = (file.incomes ?? []).filter { !haveIncomes.contains($0.id) && $0.amount > 0 }
         for var r in newReceipts {
+            if let l = r.ledger, !ledgers.contains(where: { $0.id == l }) { r.ledger = nil }
             r.imageUri = r.imageUri.flatMap { Images.load($0) == nil ? nil : ($0 as NSString).lastPathComponent }
             put(r)
         }
@@ -309,6 +368,7 @@ struct BackupFile: Codable {
     var settings: Settings?
     var ignoredDuplicates: [String]?
     var images: [String: String]?
+    var ledgers: [Ledger]?
 
     /// 旧版的日期是带毫秒的 ISO 字符串。
     static var encoder: JSONEncoder {

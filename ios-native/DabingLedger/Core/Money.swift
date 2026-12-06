@@ -61,14 +61,15 @@ enum Money {
         return minor(Double(t) ?? 0)
     }
 
-    static func format(_ value: Int) -> String {
+    static func format(_ value: Int, code: String = home) -> String {
+        let currency = info(code)
         let f = NumberFormatter()
         f.locale = Locale(identifier: "en_US")
         f.numberStyle = .decimal
-        f.minimumFractionDigits = homeInfo.decimals
-        f.maximumFractionDigits = homeInfo.decimals
-        let text = f.string(from: NSNumber(value: major(abs(value)))) ?? "0"
-        return (value < 0 ? "-" : "") + homeInfo.symbol + text
+        f.minimumFractionDigits = currency.decimals
+        f.maximumFractionDigits = currency.decimals
+        let text = f.string(from: NSNumber(value: major(abs(value), code))) ?? "0"
+        return (value < 0 ? "-" : "") + currency.symbol + text
     }
 
     /// 日历格子用的短金额。

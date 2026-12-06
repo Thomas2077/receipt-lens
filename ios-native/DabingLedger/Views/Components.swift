@@ -22,8 +22,10 @@ struct Amount: View {
     var value: Int
     var size: CGFloat = 15
     var color: Color?
+    /// 不填就是记账货币。
+    var code: String?
     var body: some View {
-        let text = Money.format(value)
+        let text = Money.format(value, code: code ?? Money.home)
         Group {
             if store.cyber, let rows = Pixel.text(text) {
                 let height = size * 0.75
@@ -144,6 +146,10 @@ struct ReceiptRow: View {
                 HStack(spacing: 6) {
                     Text(receipt.store).font(.system(size: 14, weight: .bold)).lineLimit(1)
                     if receipt.needsReview { Tag(text: "待确认") }
+                    // 个人账本里混着旅行等账本的小票时，标出它属于哪本。
+                    if store.currentLedger == nil, let name = store.ledgers.first(where: { $0.id == receipt.ledger })?.name {
+                        Tag(text: name)
+                    }
                 }
                 Text("\(receipt.items.first.map { "\($0.translatedName) 等 " } ?? "")\(receipt.count) 件")
                     .font(.caption)

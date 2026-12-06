@@ -6,6 +6,7 @@ struct HomeView: View {
     var showAll: () -> Void
     @State private var month = Date().startOfMonth
     @State private var editing: IncomeData?
+    @State private var editLedger: Ledger?
 
     private var months: [Date] {
         var set = Set((0..<12).map { Date().addingMonths(-$0) })
@@ -16,11 +17,14 @@ struct HomeView: View {
 
     var body: some View {
         let theme = store.theme
-        let list = Stats.receipts(store.receipts, in: month)
+        // 旅行等账本是总预算，不按月看；个人账本照旧按月。
+        let ledger = store.activeLedger
+        let list = ledger != nil ? store.receipts : Stats.receipts(store.receipts, in: month)
         let total = list.reduce(0) { $0 + $1.total }
-        let incomes = Stats.incomes(store.incomes, in: month)
+        let incomes = ledger != nil ? [] : Stats.incomes(store.incomes, in: month)
         let earned = incomes.reduce(0) { $0 + $1.amount }
-        let remaining = store.monthlyBudget - total
+        let budget = ledger?.budget ?? store.monthlyBudget
+        let remaining = budget - total
         let groups = Stats.groupTotals(list).filter { $0.value > 0 }.sorted { $0.value > $1.value }
         let isCurrent = month.sameMonth(Date())
 
@@ -30,11 +34,13 @@ struct HomeView: View {
                     CatAvatar(size: 44)
                     VStack(alignment: .leading) {
                         Text("大饼记账").font(store.cyber ? Theme.pixel(24) : .title3.weight(.black))
-                        Menu {
-                            ForEach(months, id: \.self) { m in Button(Fmt.yearMonth(m)) { month = m } }
-                        } label: {
-                            Label("\(Fmt.yearMonth(month))\(isCurrent ? " · 本月" : "")", systemImage: "chevron.down")
-                                .font(.caption).foregroundStyle(theme.secondary)
+                        if ledger == nil {
+                            Menu {
+                                ForEach(months, id: \.self) { m in Button(Fmt.yearMonth(m)) { month = m } }
+                            } label: {
+                                Label("\(Fmt.yearMonth(month))\(isCurrent ? " · 本月" : "")", systemImage: "chevron.down")
+                                    .font(.caption).foregroundStyle(theme.secondary)
+                            }
                         }
                     }
                     Spacer()
@@ -47,32 +53,90 @@ struct HomeView: View {
                 }
 
                 Card {
-                    Text("\(isCurrent ? "本月收支" : "\(Fmt.yearMonth(month))收支") · 支出").font(.caption).foregroundStyle(theme.secondary)
+                    Text(ledger.map { "\($0.name) · 总支出" } ?? "\(isCurrent ? "本月收支" : "\(Fmt.yearMonth(month))收支") · 支出")
+                        .font(.caption).foregroundStyle(theme.secondary)
                     HStack {
                         Amount(value: total, size: 38)
-                        if let rate = Stats.changeRate(store.receipts, month: month) {
+                        if ledger == nil, let rate = Stats.changeRate(store.receipts, month: month) {
                             Text("比上月 \(percent(rate))").font(.caption.bold())
                                 .foregroundStyle(rate > 0 ? theme.warning : theme.income)
                         }
                     }
-                    HStack {
+                    // 开了「计入个人账本」的账本，写明这个月里含了多少。
+                    if ledger == nil {
+                        let extra = Dictionary(grouping: list.filter { $0.ledger != nil }) { $0.ledger! }
+                        ForEach(store.ledgers.filter { extra[$0.id] != nil }) { l in
+                            Text("含 \(l.name) \(Money.format((extra[l.id] ?? []).reduce(0) { $0 + $1.total }))")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(theme.accent.opacity(0.12), in: .rect(cornerRadius: 6))
+                                .foregroundStyle(theme.accent)
+                        }
+                    }
+                    if ledger == nil { HStack {
                         stat("收入", earned, theme.income)
                         stat("结余（收入 − 支出）", earned - total, earned < total ? theme.warning : theme.text)
-                    }
-                    PawBar(fraction: Double(total) / Double(max(1, store.monthlyBudget)),
+                    } }
+                    if budget > 0 { PawBar(fraction: Double(total) / Double(max(1, budget)),
                            color: remaining < 0 ? theme.warning : theme.accent, height: 10, gradient: remaining >= 0)
-                        .padding(.vertical, 6)
-                    HStack {
-                        Text("预算")
-                        Amount(value: store.monthlyBudget, size: 12)
+                        .padding(.vertical, 6) }
+                    if budget > 0 { HStack {
+                        Text(ledger == nil ? "预算" : "总预算")
+                        Amount(value: budget, size: 12)
                         Spacer()
                         Text(remaining >= 0 ? "还剩" : "超支")
                             .foregroundStyle(remaining >= 0 ? theme.text : theme.warning)
                         Amount(value: abs(remaining), size: 12, color: remaining >= 0 ? theme.text : theme.warning)
                     }
-                    .font(.caption)
+                    .font(.caption) }
+                    if let ledger {
+                        Divider().overlay(theme.divider).padding(.vertical, 2)
+                        Toggle(isOn: Binding(get: { ledger.includedInPersonal }, set: { on in
+                            var next = ledger
+                            next.inPersonal = on ? true : nil
+                            store.save(next)
+                        })) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("计入个人账本").font(.system(size: 13, weight: .semibold))
+                                Text(ledger.includedInPersonal ? "开：这本的支出也算进个人账本" : "关：和个人账本互相隔离")
+                                    .font(.caption2).foregroundStyle(theme.secondary)
+                            }
+                        }
+                        .tint(theme.accent)
+                    }
                     Divider().overlay(theme.divider).padding(.vertical, 2)
                     AccountsCard()
+                }
+                .overlay(alignment: .topTrailing) {
+                    // 卡片右上角的账本切换，一直显示；新建账本也在这里。
+                    do {
+                        Menu {
+                            Button { store.currentLedger = nil } label: {
+                                Label("个人账本", systemImage: store.currentLedger == nil ? "checkmark" : "book.closed")
+                            }
+                            ForEach(store.ledgers) { l in
+                                Button { store.currentLedger = l.id } label: {
+                                    Label(l.name, systemImage: store.currentLedger == l.id ? "checkmark" : "book.closed")
+                                }
+                            }
+                            Divider()
+                            if let ledger { Button("修改「\(ledger.name)」", systemImage: "pencil") { editLedger = ledger } }
+                            Button("新建账本", systemImage: "plus") { editLedger = Ledger() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(ledger?.name ?? "个人账本").lineLimit(1)
+                                Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(store.cyber ? theme.accent : theme.text)
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(theme.background, in: .capsule)
+                            .overlay(Capsule().stroke(theme.divider))
+                            .fixedSize()
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                 }
                 .overlay(alignment: .top) { PeekHead().offset(y: -74) }
                 .padding(.top, 54)
@@ -104,6 +168,8 @@ struct HomeView: View {
                     }
                 }
 
+                // 收入只在个人账本里记。
+                if ledger == nil {
                 header("收入", "+ 记一笔") {
                     // 看别的月份时默认记在那个月 1 号。
                     editing = IncomeData(amount: 0, date: isCurrent ? Date() : month.addingTimeInterval(43200))
@@ -133,6 +199,7 @@ struct HomeView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                }
 
                 header("最近小票", "全部", showAll)
                 if list.isEmpty {
@@ -153,6 +220,7 @@ struct HomeView: View {
             .padding(20)
         }
         .sheet(item: $editing) { IncomeEditor(income: $0) }
+        .sheet(item: $editLedger) { LedgerEditor(ledger: $0) }
     }
 
     private func stat(_ title: String, _ value: Int, _ color: Color) -> some View {

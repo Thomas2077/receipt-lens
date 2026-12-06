@@ -64,7 +64,7 @@ extension Store {
                         receipt.date = due
                         receipt.paymentMethod = rule.paymentMethod
                         receipt.items = [ReceiptItem(originalName: rule.name, translatedName: rule.name, category: rule.category, price: rule.amount)]
-                        save(receipt, confirmed: true, trackPrices: false)
+                        save(receipt, confirmed: true, trackPrices: false, personal: true)
                     }
                     rule.posted.append(key)
                     changed = true

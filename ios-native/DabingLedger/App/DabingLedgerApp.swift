@@ -145,7 +145,12 @@ struct RootView: View {
                         tab = 2
                     }
                 case .confirm(let draft):
-                    ConfirmView(draft: draft, retake: { flow = .scan }) { saved in
+                    // 新小票默认记进正在看的账本；打开已有的小票则保持它原来的账本。
+                    ConfirmView(draft: {
+                        var d = draft
+                        if !d.isEdit { d.receipt.ledger = store.currentLedger }
+                        return d
+                    }(), retake: { flow = .scan }) { saved in
                         flow = nil
                         // 保存后打开详情，让人看到确实存好了。
                         if let saved, !draft.isEdit { path = [.receipt(saved)] }

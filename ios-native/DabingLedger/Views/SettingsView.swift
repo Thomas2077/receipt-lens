@@ -41,6 +41,7 @@ struct SettingsView: View {
                             if value > 0 { store.monthlyBudget = value }
                         }
                 }
+                LedgerSection()
                 CategoryBudgetSection()
                 RecurringSection()
                 ModelSettings()

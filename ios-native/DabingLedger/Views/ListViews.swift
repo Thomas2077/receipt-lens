@@ -8,6 +8,37 @@ struct DetailsView: View {
     @State private var query = ""
     @State private var tag: String?
     @State private var reviewOnly = false
+    @State private var showFilter = false
+    @State private var fromDate: Date?
+    @State private var toDate: Date?
+    @State private var minText = ""
+    @State private var maxText = ""
+
+    private var filtering: Bool { fromDate != nil || toDate != nil || !minText.isEmpty || !maxText.isEmpty }
+
+    /// 日期范围和金额范围（按整张小票的合计）。
+    private func inRange(_ r: ReceiptData) -> Bool {
+        let day = Calendar.current.startOfDay(for: r.date)
+        if let fromDate, day < Calendar.current.startOfDay(for: fromDate) { return false }
+        if let toDate, day > Calendar.current.startOfDay(for: toDate) { return false }
+        let low = Money.parse(minText), high = Money.parse(maxText)
+        if !minText.isEmpty, r.total < low { return false }
+        if !maxText.isEmpty, high > 0, r.total > high { return false }
+        return true
+    }
+
+    private func dateRow(_ title: String, _ date: Binding<Date?>) -> some View {
+        HStack {
+            Text(title).font(.system(size: 14))
+            Spacer()
+            if let value = date.wrappedValue {
+                DatePicker("", selection: Binding(get: { value }, set: { date.wrappedValue = $0 }), displayedComponents: .date).labelsHidden()
+                Button("清除") { date.wrappedValue = nil }.font(.caption)
+            } else {
+                Button("不限") { date.wrappedValue = Date() }.font(.system(size: 14)).foregroundStyle(store.theme.secondary)
+            }
+        }
+    }
 
     private func hit(_ r: ReceiptData, _ i: ReceiptItem) -> Bool {
         (tag == nil || i.category == tag) && (query.isEmpty || i.matches(query) || normalized(r.store).contains(normalized(query)))
@@ -16,7 +47,7 @@ struct DetailsView: View {
     var body: some View {
         let searching = !query.isEmpty || tag != nil
         let list = store.receipts.filter { r in
-            (!reviewOnly || r.needsReview) && (!searching || r.items.contains { hit(r, $0) })
+            (!reviewOnly || r.needsReview) && inRange(r) && (!searching || r.items.contains { hit(r, $0) })
         }
         let hits = searching ? list.flatMap { r in r.items.filter { hit(r, $0) } } : []
         let days = Dictionary(grouping: list) { Calendar.current.startOfDay(for: $0.date) }.sorted { $0.key > $1.key }
@@ -31,15 +62,45 @@ struct DetailsView: View {
                 }
                 PillPicker(options: ["全部 \(store.receipts.count)", "待确认 \(store.receipts.filter(\.needsReview).count)"],
                            selection: Binding(get: { reviewOnly ? 1 : 0 }, set: { reviewOnly = $0 == 1 }))
-                if searching {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { showFilter.toggle() }
+                } label: {
+                    Label(filtering ? "筛选（已开启）" : "筛选：日期、金额", systemImage: "line.3.horizontal.decrease.circle")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(filtering ? store.theme.accent : store.theme.secondary)
+                }
+                .buttonStyle(.plain)
+                if showFilter {
+                    VStack(spacing: 10) {
+                        dateRow("从", $fromDate)
+                        dateRow("到", $toDate)
+                        HStack(spacing: 8) {
+                            Text("金额").font(.system(size: 14))
+                            Spacer()
+                            TextField("最低", text: $minText).keyboardType(.decimalPad).multilineTextAlignment(.trailing).fieldBox(store.theme).frame(width: 96)
+                            Text("–")
+                            TextField("最高", text: $maxText).keyboardType(.decimalPad).multilineTextAlignment(.trailing).fieldBox(store.theme).frame(width: 96)
+                        }
+                        if filtering {
+                            Button("清除全部筛选") { fromDate = nil; toDate = nil; minText = ""; maxText = "" }.font(.caption)
+                        }
+                    }
+                }
+                if searching || filtering {
                     HStack {
-                        Text("\(list.count) 张小票里有 \(hits.count) 件相关商品").font(.caption)
-                        Spacer()
-                        Amount(value: hits.reduce(0) { $0 + $1.price })
+                        if searching {
+                            Text("\(list.count) 张小票里有 \(hits.count) 件相关商品").font(.caption)
+                            Spacer()
+                            Amount(value: hits.reduce(0) { $0 + $1.price })
+                        } else {
+                            Text("\(list.count) 张小票").font(.caption)
+                            Spacer()
+                            Amount(value: list.reduce(0) { $0 + $1.total })
+                        }
                     }
                 }
                 if list.isEmpty {
-                    Text(searching ? "没有找到相关的小票" : reviewOnly ? "没有需要确认的小票" : "还没有小票")
+                    Text(searching || filtering ? "没有找到相关的小票" : reviewOnly ? "没有需要确认的小票" : "还没有小票")
                         .foregroundStyle(store.theme.secondary)
                 }
             }

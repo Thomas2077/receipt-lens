@@ -50,6 +50,11 @@ struct ConfirmView: View {
                                 Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(theme.secondary)
                             }
                             Text("\(Fmt.full(receipt.date)) · \(receipt.paymentMethod)").font(.system(size: 13)).foregroundStyle(theme.secondary)
+                            // 有多个账本时，明确写出这张小票会记进哪一本。
+                            if !store.ledgers.isEmpty {
+                                Label("记入：\(store.ledgers.first { $0.id == receipt.ledger }?.name ?? "个人账本")", systemImage: "book.closed")
+                                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.accent)
+                            }
                             if !items.isEmpty && receipt.printedTotal > 0 {
                                 Tag(text: receipt.totalMatches ? "✓ 合计与小票一致"
                                     : "小票合计 \(Money.format(receipt.printedTotal))，相差 \(Money.format(abs(receipt.printedTotal - receipt.total)))",
@@ -278,7 +283,7 @@ struct ConfirmView: View {
         var r = receipt
         if let data = draft.newImage { r.imageUri = Images.save(data) }
         let saved = store.save(r, confirmed: pendingConfirmed && r.uncertainCount == 0, mergeInto: mergeInto,
-                               store: storeName, notDuplicateOf: notDuplicateOf)
+                               store: storeName, notDuplicateOf: notDuplicateOf, keepLedger: true)
         done(saved.id)
     }
 }
@@ -391,6 +396,14 @@ private struct InfoEditor: View {
             Labeled("支付方式") {
                 Chips(options: paymentMethods + (paymentMethods.contains(receipt.paymentMethod) ? [] : [receipt.paymentMethod]),
                       selected: { $0 == next.paymentMethod }) { next.paymentMethod = $0 }
+            }
+            if !store.ledgers.isEmpty {
+                Labeled("记入哪个账本") {
+                    Chips(options: ["个人账本"] + store.ledgers.map(\.name),
+                          selected: { $0 == (store.ledgers.first { $0.id == next.ledger }?.name ?? "个人账本") }) { picked in
+                        next.ledger = store.ledgers.first { $0.name == picked }?.id
+                    }
+                }
             }
             Labeled("小票上印的合计（不填就不核对）") {
                 TextField("0", text: $total).keyboardType(.decimalPad).fieldBox(theme)

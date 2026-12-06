@@ -94,6 +94,8 @@ struct ReceiptData: Codable, Identifiable, Hashable {
     private var backupBox: [MergeBackup]?
     var fx: Fx?
     var origTotal: Double?
+    /// 所属账本的 id，空表示默认的个人账本。
+    var ledger: String?
 
     var mergeBackup: MergeBackup? {
         get { backupBox?.first }
@@ -115,7 +117,7 @@ struct ReceiptData: Codable, Identifiable, Hashable {
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case id, store, date, paymentMethod, imageUri, printedTotal, isConfirmed, items, mergeBackup, fx, origTotal
+        case id, store, date, paymentMethod, imageUri, printedTotal, isConfirmed, items, mergeBackup, fx, origTotal, ledger
     }
 
     init(from decoder: Decoder) throws {
@@ -131,6 +133,7 @@ struct ReceiptData: Codable, Identifiable, Hashable {
         backupBox = (try? c.decode(MergeBackup.self, forKey: .mergeBackup)).map { [$0] }
         fx = try? c.decode(Fx.self, forKey: .fx)
         origTotal = try? c.decode(Double.self, forKey: .origTotal)
+        ledger = try? c.decode(String.self, forKey: .ledger)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -146,6 +149,7 @@ struct ReceiptData: Codable, Identifiable, Hashable {
         try c.encodeIfPresent(mergeBackup, forKey: .mergeBackup)
         try c.encodeIfPresent(fx, forKey: .fx)
         try c.encodeIfPresent(origTotal, forKey: .origTotal)
+        try c.encodeIfPresent(ledger, forKey: .ledger)
     }
 }
 
