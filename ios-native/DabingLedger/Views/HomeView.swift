@@ -29,7 +29,7 @@ struct HomeView: View {
                 HStack {
                     CatAvatar(size: 44)
                     VStack(alignment: .leading) {
-                        Text("大饼记账").font(.title3.weight(.black))
+                        Text("大饼记账").font(store.cyber ? Theme.pixel(24) : .title3.weight(.black))
                         Menu {
                             ForEach(months, id: \.self) { m in Button(Fmt.yearMonth(m)) { month = m } }
                         } label: {
@@ -57,7 +57,7 @@ struct HomeView: View {
                         stat("结余（收入 − 支出）", earned - total, earned < total ? theme.warning : theme.text)
                     }
                     PawBar(fraction: Double(total) / Double(max(1, store.monthlyBudget)),
-                           color: remaining < 0 ? theme.warning : theme.accent, height: 10, gradient: remaining >= 0, paw: true)
+                           color: remaining < 0 ? theme.warning : theme.accent, height: 10, gradient: remaining >= 0)
                         .padding(.vertical, 6)
                     HStack {
                         Text("预算")
@@ -69,8 +69,8 @@ struct HomeView: View {
                     }
                     .font(.caption)
                 }
-                .overlay(alignment: .top) { CatEars().offset(y: -26) }
-                .padding(.top, 14)
+                .overlay(alignment: .top) { PeekHead().offset(y: -74) }
+                .padding(.top, 54)
 
                 header("收入", "+ 记一笔") {
                     // 看别的月份时默认记在那个月 1 号。

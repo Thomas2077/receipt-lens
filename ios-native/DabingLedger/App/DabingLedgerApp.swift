@@ -127,7 +127,7 @@ struct RootView: View {
             Button { flow = .scan } label: {
                 VStack(spacing: 2) {
                     Paw(size: 26, color: store.cyber ? store.theme.background : .white)
-                    Text("扫小票").font(.system(size: 10, weight: .bold))
+                    Text("扫小票").font(store.cyber ? Theme.pixel(12) : .system(size: 10, weight: .bold))
                 }
                 .foregroundStyle(store.cyber ? store.theme.background : .white)
                 .frame(width: 64, height: 64)
@@ -162,7 +162,7 @@ struct RootView: View {
                 } else {
                     Image(systemName: icon).font(.system(size: 20)).frame(height: 22)
                 }
-                Text(title).font(.system(size: 11, weight: selected ? .bold : .regular))
+                Text(title).font(store.cyber ? Theme.pixel(12) : .system(size: 11, weight: selected ? .bold : .regular))
             }
             .foregroundStyle(selected ? store.theme.accent : store.theme.secondary)
             .frame(maxWidth: .infinity, minHeight: 44)

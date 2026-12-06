@@ -19,6 +19,9 @@ struct Theme {
         .custom(dark ? "Orbitron-ExtraBold" : "Nunito-ExtraBold", size: dark ? size * 0.86 : size)
     }
 
+    /// 赛博风格的文字：缝合像素字体（OFL 授权，许可文件在 Fonts 文件夹）。12px 的整数倍最清晰。
+    static func pixel(_ size: CGFloat) -> Font { .custom("Fusion-Pixel-12px-Prop-zh-Hans-Regular", size: size) }
+
     static func registerFonts() {
         for url in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)

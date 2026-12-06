@@ -1,44 +1,48 @@
 import SwiftUI
 
-/// 赛博风格：整屏叠一层很淡的虚线横纹，上下游走、忽明忽暗，不挡点击。
+/// 赛博风格：没单独指定字体的文字统一用像素字体。（名字沿用 neonGrid，虚线横纹已去掉。）
 private struct NeonGrid: ViewModifier {
     @Environment(Store.self) private var store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
-        content.overlay {
-            if store.cyber {
-                TimelineView(.animation(minimumInterval: 1 / 20, paused: reduceMotion)) { time in
-                    let t = reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate
-                    Canvas { context, size in
-                        draw(context, size, t)
-                    }
-                }
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
-        }
-    }
-
-    private func draw(_ context: GraphicsContext, _ size: CGSize, _ t: Double) {
-        // 虚线横线整体上下游走，相邻两组错开明暗。
-        let gap: CGFloat = 8
-        let drift = CGFloat(sin(t * 0.9)) * 14
-        for group in 0..<2 {
-            var lines = Path()
-            for y in stride(from: CGFloat(group) * gap - gap * 4, through: size.height + gap * 4, by: gap * 2) {
-                lines.move(to: CGPoint(x: 0, y: y + drift))
-                lines.addLine(to: CGPoint(x: size.width, y: y + drift))
-            }
-            let glow = 0.14 + 0.07 * sin(t * 3 + Double(group) * .pi)
-            context.stroke(lines, with: .color(Color(hex: 0xA894FF).opacity(glow)),
-                           style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-        }
+        content.font(store.cyber ? Theme.pixel(14) : nil)
     }
 }
 
 extension View {
     func neonGrid() -> some View { modifier(NeonGrid()) }
+
+    /// 本模块里的 .font(...) 会盖过 SwiftUI 自带的：赛博风格下，系统字体和文字样式按大小换成像素字体，
+    /// 其他字体（金额用的 Orbitron、像素字体本身）原样保留。
+    func font(_ font: Font) -> some View { modifier(AdaptiveFont(font: font)) }
+}
+
+private struct AdaptiveFont: ViewModifier {
+    @Environment(Store.self) private var store
+    var font: Font
+
+    /// 系统字体 → 像素字体大小。Font 可以比较是否相等，所以事先把常见的写法列出来。
+    private static let sizes: [Font: CGFloat] = {
+        var map: [Font: CGFloat] = [:]
+        let weights: [Font.Weight] = [.ultraLight, .thin, .light, .regular, .medium, .semibold, .bold, .heavy, .black]
+        for size in 8...60 {
+            map[.system(size: CGFloat(size))] = CGFloat(size)
+            for w in weights { map[.system(size: CGFloat(size), weight: w)] = CGFloat(size) }
+        }
+        let styles: [(Font, CGFloat)] = [
+            (.caption2, 11), (.caption, 12), (.footnote, 12), (.subheadline, 14), (.callout, 15), (.body, 16),
+            (.headline, 16), (.title3, 20), (.title2, 22), (.title, 28), (.largeTitle, 34),
+        ]
+        for (f, s) in styles { map[f] = s; map[f.bold()] = s; map[f.weight(.semibold)] = s; map[f.weight(.black)] = s }
+        return map
+    }()
+
+    func body(content: Content) -> some View {
+        if store.cyber, let size = Self.sizes[font] {
+            content.environment(\.font, Theme.pixel(size))
+        } else {
+            content.environment(\.font, font)
+        }
+    }
 }
 
 /// 小节标题：前面有个猫爪。
@@ -56,7 +60,7 @@ struct SectionTitle: View {
             } else {
                 Paw(size: 18, color: store.theme.accent)
             }
-            Text(title).font(.system(size: 16, weight: .bold))
+            Text(title).font(store.cyber ? Theme.pixel(16) : .system(size: 16, weight: .bold))
                 .foregroundStyle(store.cyber ? Color(hex: 0xFF3DA8) : store.theme.text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

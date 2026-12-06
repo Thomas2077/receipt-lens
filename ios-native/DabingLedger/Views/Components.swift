@@ -50,10 +50,17 @@ struct Chips: View {
     var options: [String]
     var selected: (String) -> Bool
     var tap: (String) -> Void
+    /// 给每个选项前面配一个像素图标（分类选择用）。
+    var icons: ((String) -> String?)?
     var body: some View {
         FlowLayout(spacing: 8) {
             ForEach(options, id: \.self) { option in
-                Button(option) { tap(option) }
+                Button { tap(option) } label: {
+                    HStack(spacing: 6) {
+                        if let name = icons?(option) { SpriteIcon(category: name, size: 20) }
+                        Text(option)
+                    }
+                }
                     .font(.system(size: 14))
                     .padding(.horizontal, 12)
                     .frame(minHeight: 34)
@@ -75,14 +82,14 @@ struct CategoryChips: View {
     private static let plus = "＋ 添加"
 
     var body: some View {
-        Chips(options: allCategories + [Self.plus], selected: { $0 == selected }) { option in
+        Chips(options: allCategories + [Self.plus], selected: { $0 == selected }, tap: { option in
             if option == Self.plus {
                 name = ""
                 adding = true
             } else {
                 pick(option)
             }
-        }
+        }, icons: { $0 == Self.plus ? nil : $0 })
         .alert("添加分类", isPresented: $adding) {
             TextField("例如 情绪进食", text: $name)
             Button("取消", role: .cancel) {}

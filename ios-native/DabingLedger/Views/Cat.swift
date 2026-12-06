@@ -79,6 +79,66 @@ struct CatEars: View {
     }
 }
 
+/// 卡片上沿探出半个猫头：进页面时探出来，过一会儿缩回去只剩耳朵，点耳朵再探出来。
+struct PeekHead: View {
+    @Environment(Store.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var out = false
+    @State private var hideTask: Task<Void, Never>?
+
+    var body: some View {
+        let cyber = store.cyber
+        // 画的就是头像里的那颗头（200×200 坐标里 x 30–170、y 20–128 这一块）。
+        ZStack(alignment: .top) {
+            Canvas { context, _ in
+                var g = context
+                g.translateBy(x: 16, y: 0)
+                g.scaleBy(x: 0.7, y: 0.7)
+                g.translateBy(x: -30, y: -20)
+                if cyber { CatAvatar.cyberHead(g) } else { CatAvatar.normalHead(g) }
+            }
+            .frame(width: 130, height: 76)
+            .offset(y: out ? 0 : 48)
+
+            // 两只爪子搭在卡片边上不动，猫像趴在窗口上把头伸出来。
+            Canvas { g, _ in
+                let fur = cyber ? Color(hex: 0x231B3F) : Color(hex: 0xC8A77B)
+                let edge = cyber ? Color(hex: 0x22E6F2) : Color(hex: 0x3B2F25)
+                let toe = cyber ? Color(hex: 0xFF3DA8) : Color(hex: 0x3B2F25)
+                for x in [20.0, 110.0] {
+                    g.draw(oval(x, 76, 13, 10), fill: fur, stroke: edge, width: 2)
+                    g.draw(svg("M\(x - 4) 70 L\(x - 4) 76 M\(x + 4) 70 L\(x + 4) 76"), stroke: toe, width: 1.6)
+                }
+            }
+            .frame(width: 130, height: 76)
+            .opacity(out ? 1 : 0)
+        }
+        .frame(width: 130, height: 76, alignment: .top)
+        .clipped()
+        .contentShape(.rect)
+        .onTapGesture { show() }
+        .accessibilityHidden(true)
+        .onAppear {
+            // 进页面先探出来，停一会儿再缩回去。
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                show()
+            }
+        }
+        .onDisappear { hideTask?.cancel() }
+    }
+
+    private func show() {
+        hideTask?.cancel()
+        withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.6)) { out = true }
+        hideTask = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { out = false }
+        }
+    }
+}
+
 /// 从底栏上沿探出头的猫。
 struct PeekCat: View {
     @Environment(Store.self) private var store
@@ -123,6 +183,15 @@ struct CatAvatar: View {
         let line = Color(hex: 0x3B2F25), fur = Color(hex: 0xB08D63), pink = Color(hex: 0xE7B3A3)
         g.draw(Path(CGRect(x: 0, y: 0, width: 200, height: 200)), fill: Color(hex: 0x6B4226))
         g.draw(oval(100, 108, 86), fill: Color(hex: 0x8A5A34))
+        normalHead(g)
+        g.draw(svg("M52 154 Q100 184 148 154"), stroke: Color(hex: 0xC0392B), width: 9)
+        g.draw(svg("M100 169 C108 166 113 172 110 177 C115 181 110 189 104 186 C101 190 95 190 93 186 C87 188 84 181 89 177 C86 171 93 166 100 169 Z"),
+               fill: Color(hex: 0xE8607E), stroke: Color(hex: 0xF2C14E), width: 2.5)
+    }
+
+    /// 头（耳朵、脸、眼睛、胡须），探头的猫也用这一份，和头像一模一样。
+    static func normalHead(_ g: GraphicsContext) {
+        let line = Color(hex: 0x3B2F25), fur = Color(hex: 0xB08D63), pink = Color(hex: 0xE7B3A3)
         g.draw(svg("M44 82 L58 24 L96 56 Z"), fill: fur, stroke: line, width: 4)
         g.draw(svg("M156 82 L142 24 L104 56 Z"), fill: fur, stroke: line, width: 4)
         g.draw(svg("M56 64 L62 38 L80 54 Z"), fill: pink)
@@ -140,9 +209,6 @@ struct CatAvatar: View {
         g.draw(svg("M93 124 Q100 120 107 124 L100 132 Z"), fill: Color(hex: 0xD88A7A), stroke: line, width: 2.5)
         g.draw(svg("M100 132 Q99 141 90 140 M100 132 Q101 141 110 140"), stroke: line, width: 3)
         g.draw(svg("M66 132 L36 128 M66 138 L38 142 M134 132 L164 128 M134 138 L162 142"), stroke: line.opacity(0.45), width: 2)
-        g.draw(svg("M52 154 Q100 184 148 154"), stroke: Color(hex: 0xC0392B), width: 9)
-        g.draw(svg("M100 169 C108 166 113 172 110 177 C115 181 110 189 104 186 C101 190 95 190 93 186 C87 188 84 181 89 177 C86 171 93 166 100 169 Z"),
-               fill: Color(hex: 0xE8607E), stroke: Color(hex: 0xF2C14E), width: 2.5)
     }
 
     private static func cyberCat(_ g: GraphicsContext) {
@@ -156,6 +222,18 @@ struct CatAvatar: View {
         }
         g.draw(svg("M156 40 L170 16"), stroke: cyan, width: 3)
         g.draw(oval(171, 14, 5), fill: lime)
+        cyberHead(g)
+        g.draw(svg("M8 202 L26 170 Q100 198 174 170 L192 202 Z"), fill: Color(hex: 0x1A1530), stroke: cyan, width: 3)
+        g.draw(svg("M22 178 L42 168 L46 202 L14 202 Z M178 178 L158 168 L154 202 L186 202 Z"), fill: magenta.opacity(0.9))
+        g.draw(svg("M30 166 L56 150 L100 178 L144 150 L170 166 L100 198 Z"), fill: Color(hex: 0x2A2048), stroke: cyan, width: 3)
+        g.draw(svg("M100 180 V200"), stroke: cyan, width: 3)
+        g.draw(Path(roundedRect: CGRect(x: 118, y: 184, width: 20, height: 9), cornerRadius: 2), fill: night, stroke: lime, width: 1.8)
+        g.draw(svg("M121 188.5 H135"), stroke: lime, width: 2)
+    }
+
+    static func cyberHead(_ g: GraphicsContext) {
+        let cyan = Color(hex: 0x22E6F2), magenta = Color(hex: 0xFF3DA8), lime = Color(hex: 0xC6FF3D)
+        let night = Color(hex: 0x0B0A1F), fur = Color(hex: 0x231B3F)
         g.draw(svg("M44 82 L58 24 L96 56 Z"), fill: fur, stroke: cyan, width: 4)
         g.draw(svg("M156 82 L142 24 L104 56 Z"), fill: fur, stroke: cyan, width: 4)
         g.draw(svg("M56 64 L62 38 L80 54 Z"), fill: magenta.opacity(0.85))
@@ -179,12 +257,6 @@ struct CatAvatar: View {
         g.draw(svg("M93 124 Q100 120 107 124 L100 132 Z"), fill: magenta)
         g.draw(svg("M100 132 Q99 141 90 140 M100 132 Q101 141 110 140"), stroke: cyan, width: 3)
         g.draw(svg("M66 132 L36 128 M66 138 L38 142 M134 132 L164 128 M134 138 L162 142"), stroke: cyan.opacity(0.8), width: 2)
-        g.draw(svg("M8 202 L26 170 Q100 198 174 170 L192 202 Z"), fill: Color(hex: 0x1A1530), stroke: cyan, width: 3)
-        g.draw(svg("M22 178 L42 168 L46 202 L14 202 Z M178 178 L158 168 L154 202 L186 202 Z"), fill: magenta.opacity(0.9))
-        g.draw(svg("M30 166 L56 150 L100 178 L144 150 L170 166 L100 198 Z"), fill: Color(hex: 0x2A2048), stroke: cyan, width: 3)
-        g.draw(svg("M100 180 V200"), stroke: cyan, width: 3)
-        g.draw(Path(roundedRect: CGRect(x: 118, y: 184, width: 20, height: 9), cornerRadius: 2), fill: night, stroke: lime, width: 1.8)
-        g.draw(svg("M121 188.5 H135"), stroke: lime, width: 2)
     }
 }
 

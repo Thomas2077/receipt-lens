@@ -50,7 +50,8 @@ enum Money {
     static func parse(_ s: String) -> Int {
         var t = s
         if homeInfo.decimals == 0 {
-            t = t.filter(\.isNumber)
+            // 日元没有小数，但输入 6730.52 时按四舍五入记 6731，不能把小数点吞掉。
+            t = t.filter { $0.isNumber || $0 == "." }
         } else {
             if let r = t.range(of: ",\\d{1,2}$", options: .regularExpression) {
                 t.replaceSubrange(r, with: "." + t[r].dropFirst())
