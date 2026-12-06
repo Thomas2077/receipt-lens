@@ -71,9 +71,38 @@ struct HomeView: View {
                         Amount(value: abs(remaining), size: 12, color: remaining >= 0 ? theme.text : theme.warning)
                     }
                     .font(.caption)
+                    Divider().overlay(theme.divider).padding(.vertical, 2)
+                    AccountsCard()
                 }
                 .overlay(alignment: .top) { PeekHead().offset(y: -74) }
                 .padding(.top, 54)
+
+                header("分类", "统计图表") { path.append(.stats(month)) }
+                if groups.isEmpty {
+                    empty("这个月还没有记录")
+                } else {
+                    Card {
+                        ForEach(groups, id: \.key) { group, value in
+                            let limit = store.categoryBudgets[group] ?? 0
+                            let over = limit > 0 && value > limit
+                            VStack(alignment: .trailing, spacing: 2) {
+                                HStack {
+                                    SpriteIcon(category: group, size: 22)
+                                    Text(group).font(.system(size: 14)).frame(width: 64, alignment: .leading)
+                                    // 有预算的按预算算进度，没有的按最大的一类比。
+                                    PawBar(fraction: limit > 0 ? min(1, Double(value) / Double(limit)) : Double(value) / Double(max(1, groups[0].value)),
+                                           color: over ? theme.warning : theme.color(group))
+                                    Amount(value: value, size: 14).frame(width: 90, alignment: .trailing)
+                                }
+                                if limit > 0 {
+                                    Text(over ? "超了 \(Money.format(value - limit))（预算 \(Money.format(limit))）" : "预算 \(Money.format(limit))，还剩 \(Money.format(limit - value))")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(over ? theme.warning : theme.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
 
                 header("收入", "+ 记一笔") {
                     // 看别的月份时默认记在那个月 1 号。
@@ -103,22 +132,6 @@ struct HomeView: View {
                         }
                     }
                     .buttonStyle(.plain)
-                }
-
-                header("分类", "统计图表") { path.append(.stats(month)) }
-                if groups.isEmpty {
-                    empty("这个月还没有记录")
-                } else {
-                    Card {
-                        ForEach(groups, id: \.key) { group, value in
-                            HStack {
-                                SpriteIcon(category: group, size: 22)
-                                Text(group).font(.system(size: 14)).frame(width: 64, alignment: .leading)
-                                PawBar(fraction: Double(value) / Double(max(1, groups[0].value)), color: theme.color(group))
-                                Amount(value: value, size: 14).frame(width: 90, alignment: .trailing)
-                            }
-                        }
-                    }
                 }
 
                 header("最近小票", "全部", showAll)
@@ -185,6 +198,9 @@ struct IncomeEditor: View {
             }
             DatePicker("日期", selection: $income.date, displayedComponents: .date)
             Labeled("类别") { Chips(options: incomeCategories, selected: { $0 == income.category }) { income.category = $0 } }
+            Labeled("收进哪个账户（可以不选）") {
+                Chips(options: paymentMethods, selected: { $0 == income.account }) { income.account = income.account == $0 ? nil : $0 }
+            }
             Labeled("备注（可以不填）") { TextField("例如 12月工资", text: $income.note).fieldBox(theme) }
         }
         .onAppear { amount = income.amount > 0 ? Money.input(income.amount) : "" }

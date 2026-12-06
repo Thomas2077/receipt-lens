@@ -7,19 +7,23 @@ struct RecurringSection: View {
 
     var body: some View {
         let theme = store.theme
-        Labeled("固定支出（到日子自动记账）") {
+        Labeled("固定收支（到日子自动记账）") {
             VStack(spacing: 8) {
                 ForEach(store.recurring) { rule in
                     Button { editing = rule } label: {
                         Card {
                             HStack(spacing: 12) {
-                                SpriteIcon(category: rule.category, size: 28)
+                                if rule.isIncome {
+                                    Image(systemName: "arrow.down.left").foregroundStyle(theme.income).frame(width: 28)
+                                } else {
+                                    SpriteIcon(category: rule.category, size: 28)
+                                }
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(rule.name).font(.system(size: 15, weight: .semibold))
                                     Text("每月 \(rule.day) 号").font(.caption).foregroundStyle(theme.secondary)
                                 }
                                 Spacer()
-                                Amount(value: rule.amount, size: 15)
+                                Amount(value: rule.amount, size: 15, color: rule.isIncome ? theme.income : theme.text)
                             }
                         }
                     }
@@ -30,7 +34,7 @@ struct RecurringSection: View {
                 }
                 .buttonStyle(BigButtonStyle(theme: theme))
                 if store.recurring.isEmpty {
-                    Text("例如房租、手机话费、订阅。设好后每月到那一天会自动记一笔，几个月没打开 App 也会补上。")
+                    Text("例如房租、手机话费、订阅，也可以设每月工资。设好后每月到那一天会自动记一笔，几个月没打开 App 也会补上。")
                         .font(.caption).foregroundStyle(theme.secondary)
                 }
             }
@@ -57,7 +61,16 @@ struct RecurringEditor: View {
                         next.amount = Money.parse(amount)
                         store.save(next)
                     }) {
-            Labeled("名称") { TextField("例如 房租", text: $rule.name).fieldBox(theme) }
+            Labeled("类型") {
+                Chips(options: ["支出", "收入"], selected: { ($0 == "收入") == rule.isIncome }) { picked in
+                    let income = picked == "收入"
+                    guard income != rule.isIncome else { return }
+                    rule.income = income ? true : nil
+                    rule.category = income ? "工资" : "房租"
+                    if rule.name.isEmpty || ["房租", "工资"].contains(rule.name) { rule.name = rule.category }
+                }
+            }
+            Labeled("名称") { TextField(rule.isIncome ? "例如 工资" : "例如 房租", text: $rule.name).fieldBox(theme) }
             Labeled("金额（\(Money.name(Money.home))）") {
                 TextField("0", text: $amount).keyboardType(.decimalPad).fieldBox(theme)
             }
@@ -69,14 +82,18 @@ struct RecurringEditor: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fieldBox(theme)
             }
-            Labeled("分类") {
-                CategoryChips(selected: rule.category) { picked in
-                    // 名称还是上一个分类的名字（或没填）时，跟着换。
-                    if rule.name.isEmpty || rule.name == rule.category { rule.name = picked }
-                    rule.category = picked
+            Labeled(rule.isIncome ? "类别" : "分类") {
+                if rule.isIncome {
+                    Chips(options: incomeCategories, selected: { $0 == rule.category }) { rule.category = $0 }
+                } else {
+                    CategoryChips(selected: rule.category) { picked in
+                        // 名称还是上一个分类的名字（或没填）时，跟着换。
+                        if rule.name.isEmpty || rule.name == rule.category { rule.name = picked }
+                        rule.category = picked
+                    }
                 }
             }
-            Labeled("支付方式") {
+            Labeled(rule.isIncome ? "收进哪个账户" : "支付方式") {
                 Chips(options: paymentMethods, selected: { $0 == rule.paymentMethod }) { rule.paymentMethod = $0 }
             }
         }

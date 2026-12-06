@@ -10,6 +10,9 @@ struct RecurringRule: Codable, Identifiable, Hashable {
     var day = 1
     var category = "房租"
     var paymentMethod = "现金"
+    /// 固定收入（每月工资）。空表示固定支出，旧数据没有这一项。收入时 paymentMethod 是收进的账户。
+    var income: Bool?
+    var isIncome: Bool { income == true }
     /// 从哪个月开始，写成 2026-12。
     var start = ""
     /// 已经记过的月份，写成 2026-12。删掉自动记的那一笔，也不会再补记。
@@ -53,12 +56,16 @@ extension Store {
                 parts.day = min(28, max(1, rule.day))
                 parts.hour = 12
                 if let due = calendar.date(from: parts), calendar.startOfDay(for: due) <= now, !rule.posted.contains(key) {
-                    var receipt = ReceiptData()
-                    receipt.store = rule.name
-                    receipt.date = due
-                    receipt.paymentMethod = rule.paymentMethod
-                    receipt.items = [ReceiptItem(originalName: rule.name, translatedName: rule.name, category: rule.category, price: rule.amount)]
-                    save(receipt, confirmed: true, trackPrices: false)
+                    if rule.isIncome {
+                        save(IncomeData(amount: rule.amount, date: due, category: rule.category, note: rule.name, account: rule.paymentMethod))
+                    } else {
+                        var receipt = ReceiptData()
+                        receipt.store = rule.name
+                        receipt.date = due
+                        receipt.paymentMethod = rule.paymentMethod
+                        receipt.items = [ReceiptItem(originalName: rule.name, translatedName: rule.name, category: rule.category, price: rule.amount)]
+                        save(receipt, confirmed: true, trackPrices: false)
+                    }
                     rule.posted.append(key)
                     changed = true
                 }

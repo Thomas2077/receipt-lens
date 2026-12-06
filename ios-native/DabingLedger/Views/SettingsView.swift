@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var newCurrency: String?
     @State private var askExport = false
     @State private var shareURL: URL?
+    @State private var csvURL: URL?
     @State private var importing = false
     @State private var backup: BackupFile?
     @State private var askReplace: BackupFile?
@@ -40,6 +41,7 @@ struct SettingsView: View {
                             if value > 0 { store.monthlyBudget = value }
                         }
                 }
+                CategoryBudgetSection()
                 RecurringSection()
                 ModelSettings()
                 Labeled("备份（共 \(store.receipts.count) 张小票、\(store.incomes.count) 笔收入，只保存在这台手机上。删除 App 或换手机前请先导出）") {
@@ -48,6 +50,13 @@ struct SettingsView: View {
                     if let shareURL { ShareLink("分享 \(shareURL.lastPathComponent)", item: shareURL) }
                     Button("从备份恢复", systemImage: "square.and.arrow.down") { importing = true }
                         .buttonStyle(BigButtonStyle(theme: theme))
+                    Button("导出 CSV（Excel 能打开）", systemImage: "tablecells") {
+                        do { csvURL = try store.exportCSV() } catch { message = "导出失败：\(error.localizedDescription)" }
+                    }
+                    .buttonStyle(BigButtonStyle(theme: theme))
+                    if let csvURL { ShareLink("分享 \(csvURL.lastPathComponent)", item: csvURL) }
+                    Text("每天第一次打开 App 会自动备份一份，保存在「文件」App →「我的 iPhone」→「大饼记账」→「自动备份」，只留最近 7 份。")
+                        .font(.caption).foregroundStyle(theme.secondary)
                 }
                 Labeled("重复小票") {
                     Button("检查全部重复", systemImage: "square.on.square") { path.append(.duplicates) }

@@ -5,7 +5,13 @@ enum BillParser {
     enum Source: String {
         case paypay, alipay, wechat
         var currency: String { self == .paypay ? "JPY" : "CNY" }
-        var paymentMethod: String { self == .paypay ? "PayPay" : "电子钱包" }
+        var paymentMethod: String {
+            switch self {
+            case .paypay: "PayPay"
+            case .alipay: "支付宝"
+            case .wechat: "微信"
+            }
+        }
     }
 
     struct Entry {

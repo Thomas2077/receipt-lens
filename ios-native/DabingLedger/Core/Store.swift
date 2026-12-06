@@ -52,6 +52,14 @@ enum Images {
     var recurring: [RecurringRule] {
         didSet { Store.saveRecurring(recurring) }
     }
+    /// 每个大类的月预算（记账货币的最小单位），没设的大类不限。不在备份里。
+    var categoryBudgets: [String: Int] {
+        didSet { defaults.set(try? JSONEncoder().encode(categoryBudgets), forKey: "categoryBudgets") }
+    }
+    /// 账户和余额。不在备份里。
+    var accounts: [Account] {
+        didSet { Store.saveAccounts(accounts) }
+    }
     var cyber: Bool {
         didSet { defaults.set(cyber, forKey: "cyber") }
     }
@@ -68,6 +76,8 @@ enum Images {
         monthlyIncome = UserDefaults.standard.integer(forKey: "monthlyIncome")
         cyber = UserDefaults.standard.bool(forKey: "cyber")
         recurring = Store.loadRecurring()
+        accounts = Store.loadAccounts()
+        categoryBudgets = UserDefaults.standard.data(forKey: "categoryBudgets").flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]
         defaults.set(code, forKey: "currency")
         reload()
         postRecurring()
@@ -83,6 +93,7 @@ enum Images {
         receipts = records(ReceiptRecord.self).compactMap(\.value).sorted { $0.date > $1.date }
         incomes = records(IncomeRecord.self).map(\.value).sorted { $0.date > $1.date }
         ignored = Set(records(IgnoredPair.self).map(\.key))
+        publishToday()
     }
 
     private func commit() {
@@ -207,6 +218,12 @@ enum Images {
             r.amount = Money.minor((Money.major(rule.amount, from) * budgetRate * 100).rounded() / 100, to)
             return r
         }
+        accounts = accounts.map { a in
+            var b = a
+            b.balance = Money.minor((Money.major(a.balance, from) * budgetRate * 100).rounded() / 100, to)
+            return b
+        }
+        categoryBudgets = categoryBudgets.mapValues { Money.minor((Money.major($0, from) * budgetRate).rounded(), to) }
         monthlyBudget = Money.minor(budget, to)
         commit()
     }
@@ -222,6 +239,8 @@ enum Images {
         wipe()
         monthlyIncome = 0
         recurring = []
+        categoryBudgets = [:]
+        accounts = []
         let device = Money.device
         if device != currency {
             currency = device

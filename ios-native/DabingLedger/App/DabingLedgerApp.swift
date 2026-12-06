@@ -156,8 +156,26 @@ struct RootView: View {
             .foregroundStyle(store.theme.text)
             .neonGrid()
         }
-        .onChange(of: scenePhase) { if scenePhase == .active { store.postRecurring() } }
+        .onOpenURL { url in
+            // 小组件和锁屏入口：dabing://scan 直接拍小票，dabing://chat 跟大饼聊。
+            switch url.host {
+            case "scan": chatting = false; path = []; flow = .scan
+            case "chat": flow = nil; chatting = true
+            case "voice": flow = nil; inbox.voice = true; chatting = true
+            case "manual": chatting = false; path = []; flow = .confirm(Draft(receipt: ReceiptData()))
+            default: break
+            }
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active {
+                store.postRecurring()
+                store.autoBackup()
+            }
+        }
         .sheet(isPresented: $chatting) { NavigationStack { AssistantView() }.neonGrid() }
+        .onChange(of: inbox.say) {
+            if inbox.say != nil { flow = nil; chatting = true }
+        }
         .onChange(of: inbox.shot, initial: true) {
             guard let shot = inbox.shot else { return }
             inbox.shot = nil

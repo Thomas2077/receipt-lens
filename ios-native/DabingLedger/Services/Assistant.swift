@@ -53,7 +53,7 @@ enum ChatRecord {
             tool("add_recurring", "设一条每月自动记账的固定支出（房租、话费、订阅）。只在用户明确说每月固定要花某笔钱并给出金额时用；同名的会更新",
                  ["name": field("string", "例如 房租"), "amount": field("number", "每月金额（元）"),
                   "day": field("integer", "每月几号，1 到 28"), "category": field("string", values: allCategories),
-                  "payment_method": field("string", values: paymentMethods)],
+                  "payment_method": field("string", values: allPaymentMethods)],
                  required: ["name", "amount", "day"]),
         ]
     }

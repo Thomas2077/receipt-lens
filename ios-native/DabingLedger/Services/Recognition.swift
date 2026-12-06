@@ -78,7 +78,7 @@ enum Recognition {
     private static var commonFields: JSON {
         [
             "store": field("string", "店名或商家名；订单列表写平台名；读不出来写空字符串"),
-            "payment_method": field("string", values: paymentMethods),
+            "payment_method": field("string", values: allPaymentMethods),
             "currency": field("string", "币种，ISO 4217 代码"),
             "tax_amount": field("number", "印的税额；没有写 0"),
             "prices_include_tax": field("boolean", "商品价格是否已经含税"),
@@ -212,7 +212,7 @@ enum Recognition {
         properties["items"] = ["type": "array", "items": object(line)] as JSON
         let instructions = """
         上面是按顺序给出的消费截图经手机 OCR 出来的文字（会有错字和顺序错乱）。读出花了什么钱，调用 record_screenshot 记录。
-        - 支付账单详情页只有一笔金额时记一件商品。微信、支付宝等支付方式写 电子钱包。
+        - 支付账单详情页只有一笔金额时记一件商品。支付方式按截图来源写：微信写 微信，支付宝写 支付宝，PayPay 写 PayPay，淘宝等其他电商写 电子钱包。
         - 每张截图单独照抄；相邻截图重叠时同一商品两次都要记录，不要自己去重。
         - 不要记推荐、广告、状态栏时间、按钮文字、已取消或已退款的订单、合计和优惠行。
         - 收款、收入、转入现在不支持，不要当成支出。

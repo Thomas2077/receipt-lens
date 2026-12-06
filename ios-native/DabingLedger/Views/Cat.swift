@@ -199,6 +199,50 @@ struct PeekCat: View {
     }
 }
 
+/// 大饼拿着东西的图标：写字、拿麦克风、拿扫描枪。头和头像是同一份。
+struct CatProp: View {
+    enum Kind { case write, mic, scan }
+    var kind: Kind
+    var size: CGFloat = 96
+    var cyber = false
+
+    var body: some View {
+        Canvas { context, canvas in
+            var g = context
+            g.scaleBy(x: canvas.width / 200, y: canvas.height / 200)
+            var head = g
+            head.translateBy(x: 28, y: -2)
+            head.scaleBy(x: 0.72, y: 0.72)
+            if cyber { CatAvatar.cyberHead(head) } else { CatAvatar.normalHead(head) }
+            let line = Color(hex: 0x3B2F25), fur = Color(hex: 0xC8A77B)
+            func paw(_ x: CGFloat, _ y: CGFloat) { g.draw(oval(x, y, 15, 12), fill: fur, stroke: line, width: 4) }
+            switch kind {
+            case .write:
+                g.draw(Path(roundedRect: CGRect(x: 44, y: 124, width: 90, height: 66), cornerRadius: 6), fill: Color(hex: 0xFFF8E8), stroke: line, width: 4)
+                g.draw(svg("M58 142 H120 M58 156 H120 M58 170 H100"), stroke: Color(hex: 0xB9A98C), width: 3)
+                g.draw(svg("M150 118 L170 138 L132 176 L120 178 L122 166 Z"), fill: Color(hex: 0xF5D142), stroke: line, width: 4)
+                g.draw(svg("M120 178 L122 166 L132 176 Z"), fill: Color(hex: 0xE7B3A3), stroke: line, width: 3)
+                paw(128, 172)
+            case .mic:
+                g.draw(svg("M100 168 V190"), stroke: line, width: 10)
+                g.draw(oval(100, 146, 20, 24), fill: Color(hex: 0x9AA0AA), stroke: line, width: 4)
+                g.draw(svg("M84 140 H116 M84 150 H116"), stroke: line.opacity(0.5), width: 3)
+                paw(76, 166)
+                paw(124, 166)
+            case .scan:
+                g.draw(Path(roundedRect: CGRect(x: 52, y: 130, width: 80, height: 32), cornerRadius: 8), fill: Color(hex: 0x555B66), stroke: line, width: 4)
+                g.draw(Path(roundedRect: CGRect(x: 124, y: 136, width: 22, height: 20), cornerRadius: 4), fill: Color(hex: 0x9AA0AA), stroke: line, width: 4)
+                g.draw(svg("M146 146 H196"), stroke: Color(hex: 0xFF3B3B), width: 5)
+                g.draw(svg("M170 134 V158"), stroke: Color(hex: 0xFF3B3B).opacity(0.5), width: 3)
+                g.draw(Path(roundedRect: CGRect(x: 64, y: 160, width: 22, height: 34), cornerRadius: 6), fill: Color(hex: 0x555B66), stroke: line, width: 4)
+                paw(75, 170)
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
 /// App 头像：普通是咖啡色底狸花猫；赛博戴护目镜、穿夹克。
 struct CatAvatar: View {
     @Environment(Store.self) private var store

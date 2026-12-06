@@ -236,6 +236,7 @@ struct BatchView: View {
                 income.date = e.date
                 income.category = "其他"
                 income.note = e.name
+                income.account = e.source.paymentMethod
                 if converted { income.orig = OrigAmount(code: e.source.currency, rate: rate, amount: e.amount) }
                 store.save(income)
             } else {

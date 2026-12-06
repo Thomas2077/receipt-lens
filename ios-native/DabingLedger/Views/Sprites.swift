@@ -17,6 +17,27 @@ enum Sprites {
     private static let alias = ["食材": "蔬菜", "零食饮料": "零食", "固定支出": "房租"]
 
     private static let all: [String: Sprite] = [
+        "现金": Sprite(palette: ["o": line, "G": 0x6FBF4A, "g": 0x4F9A35, "y": 0xF2C14E], rows: [
+            "oooooooooooooo", "oGGGGGGGGGGGGo", "oGgGGGyyGGGgGo", "oGGGGyGGyGGGGo", "oGGGGyGGyGGGGo",
+            "oGgGGGyyGGGgGo", "oGGGGGGGGGGGGo", "oooooooooooooo"]),
+        "信用卡": Sprite(palette: ["o": line, "B": 0x5C6BC0, "k": 0x2E3470, "w": 0xF2C14E], rows: [
+            "oooooooooooooo", "oBBBBBBBBBBBBo", "oBBBBBBBBBBBBo", "okkkkkkkkkkkko", "okkkkkkkkkkkko",
+            "oBBBBBBBBBBBBo", "oBBwwBBBBBBBBo", "oBBBBBBBBBBBBo", "oooooooooooooo"]),
+        "PayPay": Sprite(palette: ["o": line, "r": 0xFF3B5C, "w": 0xFFFFFF], rows: [
+            "..oooooooo..", ".orrrrrrrro.", "orrwwwwwrrro", "orrwrrrrwrro", "orrwrrrrwrro",
+            "orrwwwwwrrro", "orrwrrrrrrro", "orrwrrrrrrro", ".orrrrrrrro.", "..oooooooo.."]),
+        "支付宝": Sprite(palette: ["o": line, "b": 0x2F86F6, "w": 0xFFFFFF], rows: [
+            "..oooooooo..", ".obbbbbbbbo.", "obbwwwwwwbbo", "obbbbwwbbbbo", "obwwwwwwwwbo",
+            "obbbbwwbbbbo", "obbwwwwwwbbo", "obbbwbbwbbbo", ".obbbbbbbbo.", "..oooooooo.."]),
+        "微信": Sprite(palette: ["o": line, "G": 0x3DBE5E, "w": 0xFFFFFF, "k": line], rows: [
+            "..oooooooo..", ".oGGGGGGGGo.", "oGGwwwwwwGGo", "oGwwwwwwwwGo", "oGwkwwwwkwGo",
+            "oGwwwwwwwwGo", "oGGwwwwwwGGo", "oGGGwwGGGGGo", ".oGGGwGGGGo.", "..oooooooo.."]),
+        "交通卡": Sprite(palette: ["o": line, "T": 0x00A08A, "w": 0xFFFFFF], rows: [
+            "oooooooooooooo", "oTTTTTTTTTTTTo", "oTTwwTTTTTTTTo", "oTwTTwTTTTTTTo", "oTwTwTwTTTTTTo",
+            "oTwTTwTTTTTTTo", "oTTwwTTTTTTTTo", "oTTTTTTTTTTTTo", "oooooooooooooo"]),
+        "电子钱包": Sprite(palette: ["o": line, "O": 0xF29E4C, "y": 0xFFE08A], rows: [
+            "oooooooooooooo", "oOOOOOOOOOOOOo", "oOOOOOOOOOOOOo", "oOOOOOOOoooooo", "oOOOOOOoyyyyyo",
+            "oOOOOOOoyyyyyo", "oOOOOOOooooooo", "oOOOOOOOOOOOOo", "oooooooooooooo"]),
         "肉类": Sprite(palette: ["o": line, "r": 0xD9534F, "R": 0xF08A7E, "w": 0xF6D2C4], rows: [
             "....oooooo....", "..oorrrrrroo..", ".orrRRrrrrrro.", "orrRrrrrrrrrro", "orrrrwwwwrrrro", "orrrrwrrrrrrro",
             "orrrrrrrrrrrro", ".orrrrrrrrrro.", "..orrrrrrrro..", "...oorrrrroo..", ".....oooooo..."]),

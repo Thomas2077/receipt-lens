@@ -1,0 +1,42 @@
+import Foundation
+
+extension Store {
+    /// 导出 CSV：每件商品一行，收入一笔一行，用 Excel / Numbers 能直接打开。
+    func exportCSV() throws -> URL {
+        func cell(_ text: String) -> String {
+            text.contains(where: { ",\"\n".contains($0) }) ? "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : text
+        }
+        var lines = ["日期,类型,店铺,分类,名称,数量,金额(\(Money.name(currency))),支付方式,备注"]
+        for r in receipts.sorted(by: { $0.date < $1.date }) {
+            for i in r.items {
+                lines.append([Fmt.day(r.date), "支出", r.store, i.category, i.translatedName.isEmpty ? i.originalName : i.translatedName,
+                              String(i.quantity), Money.input(i.price), r.paymentMethod, ""].map(cell).joined(separator: ","))
+            }
+        }
+        for n in incomes.sorted(by: { $0.date < $1.date }) {
+            lines.append([Fmt.day(n.date), "收入", "", n.category, "", "1", Money.input(n.amount), "", n.note].map(cell).joined(separator: ","))
+        }
+        let url = URL.temporaryDirectory.appending(path: "记账_\(Fmt.day(Date())).csv")
+        // 开头的 BOM 让 Excel 正确显示中文。
+        try Data(("\u{FEFF}" + lines.joined(separator: "\n") + "\n").utf8).write(to: url)
+        return url
+    }
+
+    /// 每天第一次打开时自动备份一份到「文件」App 里的「大饼记账」文件夹，只留最近 7 份。
+    func autoBackup() {
+        let key = "lastAutoBackup"
+        let today = Fmt.day(Date())
+        guard UserDefaults.standard.string(forKey: key) != today, !receipts.isEmpty || !incomes.isEmpty else { return }
+        let folder = URL.documentsDirectory.appending(path: "自动备份")
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let made = try exportBackup(includeImages: false)
+            let target = folder.appending(path: "auto_\(today).json")
+            try? FileManager.default.removeItem(at: target)
+            try FileManager.default.moveItem(at: made, to: target)
+            let old = (try FileManager.default.contentsOfDirectory(atPath: folder.path)).sorted().dropLast(7)
+            for name in old { try? FileManager.default.removeItem(at: folder.appending(path: name)) }
+            UserDefaults.standard.set(today, forKey: key)
+        } catch {}
+    }
+}

@@ -34,6 +34,8 @@ struct AssistantView: View {
     @State private var thinking = false
     @State private var undone: Set<String> = []
     @State private var speech = SpeechInput()
+    @State private var handsFree = false
+    @Environment(Inbox.self) private var inbox
 
     var body: some View {
         let theme = store.theme
@@ -71,6 +73,17 @@ struct AssistantView: View {
             .onChange(of: thinking) { withAnimation { proxy.scrollTo("end") } }
         }
         .safeAreaInset(edge: .bottom) { inputBar }
+        .onChange(of: inbox.say, initial: true) {
+            guard let text = inbox.say else { return }
+            inbox.say = nil
+            send(text)
+        }
+        .onChange(of: inbox.voice, initial: true) {
+            guard inbox.voice else { return }
+            inbox.voice = false
+            handsFree = true
+            Task { await speech.start() }
+        }
         .background(theme.background.ignoresSafeArea())
         .navigationTitle("跟大饼对话")
         .navigationBarTitleDisplayMode(.inline)
@@ -109,19 +122,37 @@ struct AssistantView: View {
                     .labelStyle(.iconOnly).font(.title)
                     .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty || thinking)
             }
-            Text(speech.listening ? "松开发送" : "按住说话")
-                .font(.headline)
-                .foregroundStyle(speech.listening ? theme.background : theme.accent)
-                .frame(maxWidth: .infinity, minHeight: 46)
-                .background(speech.listening ? theme.accent : theme.card, in: .capsule)
-                .overlay(Capsule().stroke(theme.accent))
-                .onLongPressGesture(minimumDuration: 60, maximumDistance: 80) {
-                } onPressingChanged: { pressing in
-                    Task {
-                        if pressing { await speech.start() } else { send(await speech.stop()) }
+            Group {
+                if handsFree {
+                    // 从小组件进来：已经在听了，说完点一下发送。
+                    Button {
+                        Task {
+                            let text = await speech.stop()
+                            handsFree = false
+                            send(text)
+                        }
+                    } label: {
+                        Text("说完点这里发送").font(.headline)
+                            .foregroundStyle(theme.background)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .background(theme.accent, in: .capsule)
                     }
+                } else {
+                    Text(speech.listening ? "松开发送" : "按住说话")
+                        .font(.headline)
+                        .foregroundStyle(speech.listening ? theme.background : theme.accent)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background(speech.listening ? theme.accent : theme.card, in: .capsule)
+                        .overlay(Capsule().stroke(theme.accent))
+                        .onLongPressGesture(minimumDuration: 60, maximumDistance: 80) {
+                        } onPressingChanged: { pressing in
+                            Task {
+                                if pressing { await speech.start() } else { send(await speech.stop()) }
+                            }
+                        }
                 }
-                .allowsHitTesting(!thinking)
+            }
+            .allowsHitTesting(!thinking)
         }
         .padding(12)
         .background(theme.background)

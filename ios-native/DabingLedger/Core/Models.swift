@@ -24,7 +24,18 @@ var allCategories: [String] { builtinCategories + CustomCategories.all }
 /// 自定义分类在统计里单独算一类。
 var allGroups: [String] { builtinGroups + CustomCategories.all }
 let incomeCategories = ["工资", "奖金", "其他"]
-let paymentMethods = ["现金", "信用卡", "PayPay", "交通卡", "电子钱包"]
+/// 模型识别用的完整列表（小票可能来自任何地方）。
+let allPaymentMethods = ["现金", "信用卡", "PayPay", "支付宝", "微信", "交通卡", "电子钱包"]
+
+/// 选支付方式 / 账户时显示的：日语或日本地区加 PayPay，中文或中国地区加支付宝和微信。
+var paymentMethods: [String] {
+    let language = Locale.preferredLanguages.first.map { Locale(identifier: $0).language.languageCode?.identifier } ?? nil
+    let region = Locale.current.region?.identifier
+    var list = ["现金", "信用卡"]
+    if language == "ja" || region == "JP" { list.append("PayPay") }
+    if language == "zh" || region == "CN" { list += ["支付宝", "微信"] }
+    return list + ["交通卡", "电子钱包"]
+}
 let uncertainThreshold = 0.6
 
 func groupOf(_ category: String) -> String {
@@ -152,6 +163,8 @@ struct IncomeData: Codable, Identifiable, Hashable {
     var category = "工资"
     var note = ""
     var orig: OrigAmount?
+    /// 收进哪个账户（对应支付方式的名字），不填就不算进账户余额。
+    var account: String?
 }
 
 // MARK: - SwiftData
@@ -186,6 +199,7 @@ struct IncomeData: Codable, Identifiable, Hashable {
     var category: String
     var note: String
     var orig: Data?
+    var account: String?
 
     init(_ i: IncomeData) {
         id = i.id
@@ -193,15 +207,17 @@ struct IncomeData: Codable, Identifiable, Hashable {
         date = i.date
         category = i.category
         note = i.note
+        account = i.account
         orig = i.orig.flatMap { try? JSONEncoder().encode($0) }
     }
 
     var value: IncomeData {
         IncomeData(id: id, amount: amount, date: date, category: category, note: note,
-                   orig: orig.flatMap { try? JSONDecoder().decode(OrigAmount.self, from: $0) })
+                   orig: orig.flatMap { try? JSONDecoder().decode(OrigAmount.self, from: $0) }, account: account)
     }
 
     func update(_ i: IncomeData) {
+        account = i.account
         amount = i.amount
         date = i.date
         category = i.category
