@@ -109,8 +109,7 @@ struct HomeView: View {
                 }
                 .overlay(alignment: .topTrailing) {
                     // 卡片右上角的账本切换，一直显示；新建账本也在这里。
-                    do {
-                        Menu {
+                    Menu {
                             Button { store.currentLedger = nil } label: {
                                 Label("个人账本", systemImage: store.currentLedger == nil ? "checkmark" : "book.closed")
                             }
@@ -136,7 +135,6 @@ struct HomeView: View {
                         }
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .trailing)
-                    }
                 }
                 .overlay(alignment: .top) { PeekHead().offset(y: -74) }
                 .padding(.top, 54)

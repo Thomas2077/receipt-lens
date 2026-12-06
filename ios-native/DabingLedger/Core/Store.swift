@@ -38,12 +38,13 @@ enum Images {
     private(set) var allReceipts: [ReceiptData] = []
     /// 正在看的账本里的小票，App 里几乎所有页面都用这个。
     var receipts: [ReceiptData] {
-        guard let current = currentLedger else {
-            // 个人账本：自己的，加上设了「计入个人账本」的那些账本。
-            let included = Set(ledgers.filter(\.includedInPersonal).map(\.id))
-            return allReceipts.filter { $0.ledger == nil || included.contains($0.ledger!) }
-        }
+        guard let current = currentLedger else { return personalReceipts }
         return allReceipts.filter { $0.ledger == current }
+    }
+    /// 个人账本：自己的，加上设了「计入个人账本」的那些账本。
+    var personalReceipts: [ReceiptData] {
+        let included = Set(ledgers.filter(\.includedInPersonal).map(\.id))
+        return allReceipts.filter { $0.ledger == nil || included.contains($0.ledger!) }
     }
     /// 除了个人账本以外的账本，和正在看的那本（空是个人账本）。不在备份的设置里。
     var ledgers: [Ledger] {

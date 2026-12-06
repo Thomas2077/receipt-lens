@@ -60,10 +60,17 @@ extension Store {
             let native = nativeCode(a)
             for other in [displayCode(a), currency] where other != native { pairs.insert("\(native)>\(other)") }
         }
-        for pair in pairs {
-            let parts = pair.split(separator: ">").map(String.init)
-            if let r = await Rates.fetch(from: parts[0], to: parts[1]) { fxRates[pair] = r }
+        // 各币种对同时查，结果一次写回。
+        let fetched = await withTaskGroup(of: (String, Double?).self) { group in
+            for pair in pairs {
+                let parts = pair.split(separator: ">").map(String.init)
+                group.addTask { (pair, await Rates.fetch(from: parts[0], to: parts[1])) }
+            }
+            var out: [String: Double] = [:]
+            for await (pair, rate) in group { if let rate { out[pair] = rate } }
+            return out
         }
+        if !fetched.isEmpty { fxRates.merge(fetched) { $1 } }
     }
 
     // MARK: 余额
