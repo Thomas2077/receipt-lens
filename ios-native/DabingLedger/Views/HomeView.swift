@@ -38,9 +38,12 @@ struct HomeView: View {
                         }
                     }
                     Spacer()
-                    circle("calendar", "日历") { path.append(.calendar(month)) }
-                    circle("chart.pie", "统计") { path.append(.stats(month)) }
-                    circle("gearshape", "设置") { path.append(.settings) }
+                    Button("设置", systemImage: "gearshape") { path.append(.settings) }
+                        .labelStyle(.iconOnly)
+                        .frame(width: 40, height: 40)
+                        .foregroundStyle(store.cyber ? store.theme.accent : store.theme.text)
+                        .background(store.theme.card, in: .circle)
+                        .overlay(Circle().stroke(store.theme.divider))
                 }
 
                 Card {
@@ -109,7 +112,7 @@ struct HomeView: View {
                     Card {
                         ForEach(groups, id: \.key) { group, value in
                             HStack {
-                                Circle().fill(theme.color(group)).frame(width: 10, height: 10)
+                                SpriteIcon(category: group, size: 22)
                                 Text(group).font(.system(size: 14)).frame(width: 64, alignment: .leading)
                                 PawBar(fraction: Double(value) / Double(max(1, groups[0].value)), color: theme.color(group))
                                 Amount(value: value, size: 14).frame(width: 90, alignment: .trailing)
@@ -139,14 +142,6 @@ struct HomeView: View {
         .sheet(item: $editing) { IncomeEditor(income: $0) }
     }
 
-    private func circle(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
-        Button(label, systemImage: icon, action: action)
-            .labelStyle(.iconOnly)
-            .frame(width: 40, height: 40)
-            .foregroundStyle(store.cyber ? store.theme.accent : store.theme.text)
-            .background(store.theme.card, in: .circle)
-            .overlay(Circle().stroke(store.theme.divider))
-    }
     private func stat(_ title: String, _ value: Int, _ color: Color) -> some View {
         VStack(alignment: .leading) {
             Text(title).font(.caption).foregroundStyle(store.theme.secondary)

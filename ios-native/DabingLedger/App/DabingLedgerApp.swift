@@ -59,6 +59,42 @@ struct RootView: View {
     @State private var path: [Route] = []
     @State private var flow: Flow?
     @State private var chatting = false
+    @State private var showMore = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// 「更多」弹出的小菜单：原来首页右上角的三个入口。
+    private var moreMenu: some View {
+        let theme = store.theme
+        let entries: [(String, String, () -> Void)] = [
+            ("日历", "calendar", { path = [.calendar(Date().startOfMonth)] }),
+            ("统计", "chart.pie", { path = [.stats(Date().startOfMonth)] }),
+        ]
+        return VStack(spacing: 0) {
+            ForEach(entries.indices, id: \.self) { i in
+                Button {
+                    showMore = false
+                    entries[i].2()
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: entries[i].1).frame(width: 22)
+                        Text(entries[i].0)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(height: 44)
+                    .foregroundStyle(theme.text)
+                }
+                if i < entries.count - 1 { Divider().overlay(theme.divider) }
+            }
+        }
+        .frame(width: 150)
+        .background(theme.card, in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(theme.divider))
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .padding(.trailing, 12)
+        .padding(.bottom, 64)
+        .transition(.scale(scale: 0.8, anchor: .bottomTrailing).combined(with: .opacity))
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -74,6 +110,15 @@ struct RootView: View {
                 bottomBar
             }
             .background(store.theme.background.ignoresSafeArea())
+            .overlay {
+                if showMore {
+                    ZStack(alignment: .bottomTrailing) {
+                        Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { showMore = false }
+                        moreMenu
+                    }
+                }
+            }
+            .animation(.spring(response: 0.3, dampingFraction: 0.75), value: showMore)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 switch route {
@@ -111,6 +156,7 @@ struct RootView: View {
             .foregroundStyle(store.theme.text)
             .neonGrid()
         }
+        .onChange(of: scenePhase) { if scenePhase == .active { store.postRecurring() } }
         .sheet(isPresented: $chatting) { NavigationStack { AssistantView() }.neonGrid() }
         .onChange(of: inbox.shot, initial: true) {
             guard let shot = inbox.shot else { return }
@@ -122,11 +168,14 @@ struct RootView: View {
 
     private var bottomBar: some View {
         HStack {
-            item("首页", "house", tab == 0) { tab = 0 }
-            item("明细", "list.bullet", tab == 2) { tab = 2 }
+            HStack {
+                item("首页", "house", tab == 0) { tab = 0 }
+                item("价格", "chart.line.uptrend.xyaxis", tab == 1) { tab = 1 }
+            }
+            .frame(maxWidth: .infinity)
             Button { flow = .scan } label: {
                 VStack(spacing: 2) {
-                    Paw(size: 26, color: store.cyber ? store.theme.background : .white)
+                    ScanMark(color: store.cyber ? store.theme.background : .white)
                     Text("扫小票").font(store.cyber ? Theme.pixel(12) : .system(size: 10, weight: .bold))
                 }
                 .foregroundStyle(store.cyber ? store.theme.background : .white)
@@ -139,15 +188,17 @@ struct RootView: View {
             }
             .offset(y: -20)
             .padding(.bottom, -20)
+            HStack {
+                item("统计", "chart.pie", showMore) { showMore.toggle() }
+                item("明细", "list.bullet", tab == 2) { tab = 2 }
+            }
             .frame(maxWidth: .infinity)
-            item("跟大饼聊", "message", false) { chatting = true }
-            item("价格", "chart.line.uptrend.xyaxis", tab == 1) { tab = 1 }
         }
         .padding(.top, 6)
         // 分隔线放在背景层，不能压在扫小票按钮上。
         .background(alignment: .top) { Rectangle().fill(store.theme.divider).frame(height: 1) }
         .background(store.theme.card.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .topLeading) { PeekCat().offset(x: 18, y: -33) }
+        .overlay(alignment: .topLeading) { PeekCat { chatting = true }.offset(x: 18, y: -45) }
         .zIndex(1)
     }
 
@@ -155,7 +206,7 @@ struct RootView: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 if store.cyber {
-                    PixelShape(rows: title == "首页" ? Pixel.home : title == "明细" ? Pixel.list : title == "价格" ? Pixel.bars : Pixel.chat)
+                    PixelShape(rows: title == "首页" ? Pixel.home : title == "明细" ? Pixel.list : title == "价格" ? Pixel.bars : title == "统计" ? Pixel.pie : Pixel.chat)
                         .frame(width: 22, height: 22)
                 } else if selected && title == "首页" {
                     Paw(size: 22, color: store.theme.accent)

@@ -15,6 +15,7 @@ struct Answer {
 enum ChatRecord {
     case expense(ReceiptData)
     case income(IncomeData)
+    case recurring(RecurringRule)
 }
 
 /// 大饼：模型决定调用哪个工具，工具在手机上算，模型只拿到结果。
@@ -49,6 +50,11 @@ enum ChatRecord {
             tool("add_income", "记一笔收入。只在用户明确说收到钱并给出金额时用",
                  ["amount": field("number"), "category": field("string", values: incomeCategories), "date": date, "note": field("string")],
                  required: ["amount", "category"]),
+            tool("add_recurring", "设一条每月自动记账的固定支出（房租、话费、订阅）。只在用户明确说每月固定要花某笔钱并给出金额时用；同名的会更新",
+                 ["name": field("string", "例如 房租"), "amount": field("number", "每月金额（元）"),
+                  "day": field("integer", "每月几号，1 到 28"), "category": field("string", values: allCategories),
+                  "payment_method": field("string", values: paymentMethods)],
+                 required: ["name", "amount", "day"]),
         ]
     }
 
@@ -56,7 +62,7 @@ enum ChatRecord {
         let months = Set(receipts.map { Fmt.yearMonth($0.date) }).sorted().joined(separator: "、")
         return """
         你是「大饼记账」App 里的小猫「大饼」，用聊天帮用户记账、查账，语气亲切。
-        用户说花了钱或收到钱时直接调用 add_expense / add_income，再用一句话说记了什么。语音输入可能有错别字；金额不清楚就先问。只记这一条消息里说的账。
+        用户说花了钱或收到钱时直接调用 add_expense / add_income，再用一句话说记了什么。语音输入可能有错别字；金额不清楚就先问。只记这一条消息里说的账。用户说每月固定要花的钱（房租、话费等）就调用 add_recurring，几号或金额没说就先问，设好后一句话说明每月几号自动记多少。
         记账货币是\(Money.name(Money.home))（\(Money.home)），工具返回的金额都是这个货币（单位：元）。今天是 \(Fmt.day(Date()))。
         一共 \(receipts.count) 张小票，有记录的月份：\(months)。
         涉及金额、次数、价格的内容都先查工具，不要估算。用简体中文回答 1 到 3 句，金额写成 \(Money.homeInfo.symbol)3,420 并用 **…** 加粗，不要标题、列表、表格。和记账无关的问题简单说明你只能记账查账。
@@ -141,6 +147,18 @@ enum ChatRecord {
             record(.income(IncomeData(amount: Money.minor(value), date: day(input["date"]),
                                       category: input["category"] as? String ?? "其他", note: input["note"] as? String ?? "")))
             return "已经记好了。"
+        case "add_recurring":
+            let value = (input["amount"] as? NSNumber)?.doubleValue ?? 0
+            let name = (input["name"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+            guard value > 0, !name.isEmpty else { return "没有设：名称或金额不清楚。" }
+            var rule = RecurringRule()
+            rule.name = name
+            rule.amount = Money.minor(value)
+            rule.day = min(28, max(1, (input["day"] as? NSNumber)?.intValue ?? 1))
+            rule.category = input["category"] as? String ?? (allCategories.contains(name) ? name : "房租")
+            rule.paymentMethod = input["payment_method"] as? String ?? "现金"
+            record(.recurring(rule))
+            return "已经设好，每月 \(rule.day) 号自动记。"
         default:
             return "没有这个工具"
         }

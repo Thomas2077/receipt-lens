@@ -209,11 +209,11 @@ struct StatsView: View {
         let totals = Stats.groupTotals(list)
         // 默认显示花得最多的 3 类。
         let shown = picked ?? Set(totals.sorted { $0.value > $1.value }.prefix(3).map(\.key))
-        Chips(options: allGroups, selected: shown.contains) { g in
+        Chips(options: allGroups, selected: shown.contains, tap: { g in
             var next = shown
             if next.remove(g) == nil { next.insert(g) }
             picked = next
-        }
+        }, icons: { $0 })
         Card {
             if shown.isEmpty {
                 Text("选一个或几个分类看每月走势")

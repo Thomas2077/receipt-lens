@@ -257,6 +257,14 @@ struct AssistantView: View {
             case .income(let income):
                 store.save(income)
                 messages[index].records.append(Saved(id: income.id, isIncome: true, title: income.note.isEmpty ? income.category : income.note, amount: income.amount))
+            case .recurring(var rule):
+                // 同名的更新，不重复添加。
+                if let old = store.recurring.first(where: { $0.name == rule.name }) {
+                    rule.id = old.id
+                    rule.start = old.start
+                    rule.posted = old.posted
+                }
+                store.save(rule)
             }
         }
         Task {

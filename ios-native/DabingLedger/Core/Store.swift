@@ -48,6 +48,10 @@ enum Images {
     var monthlyIncome: Int {
         didSet { defaults.set(monthlyIncome, forKey: "monthlyIncome") }
     }
+    /// 固定支出规则（房租、话费等），到日子自动记账。不在备份里。
+    var recurring: [RecurringRule] {
+        didSet { Store.saveRecurring(recurring) }
+    }
     var cyber: Bool {
         didSet { defaults.set(cyber, forKey: "cyber") }
     }
@@ -63,8 +67,10 @@ enum Images {
         monthlyBudget = budget > 0 ? budget : Money.minor(Double(Money.info(code).budget), code)
         monthlyIncome = UserDefaults.standard.integer(forKey: "monthlyIncome")
         cyber = UserDefaults.standard.bool(forKey: "cyber")
+        recurring = Store.loadRecurring()
         defaults.set(code, forKey: "currency")
         reload()
+        postRecurring()
     }
 
     var theme: Theme { cyber ? .cyber : .normal }
@@ -196,6 +202,11 @@ enum Images {
         let salary = Money.major(monthlyIncome, from) * budgetRate
         currency = to
         monthlyIncome = Money.minor(salary.rounded(), to)
+        recurring = recurring.map { rule in
+            var r = rule
+            r.amount = Money.minor((Money.major(rule.amount, from) * budgetRate * 100).rounded() / 100, to)
+            return r
+        }
         monthlyBudget = Money.minor(budget, to)
         commit()
     }
@@ -210,6 +221,7 @@ enum Images {
         receipts.flatMap(\.imageRefs).forEach(Images.delete)
         wipe()
         monthlyIncome = 0
+        recurring = []
         let device = Money.device
         if device != currency {
             currency = device

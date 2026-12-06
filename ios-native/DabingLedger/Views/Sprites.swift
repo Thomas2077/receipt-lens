@@ -14,7 +14,7 @@ enum Sprites {
     }
 
     /// 大类名和少见分类借用的图标。
-    private static let alias = ["食材": "蔬菜", "零食饮料": "零食"]
+    private static let alias = ["食材": "蔬菜", "零食饮料": "零食", "固定支出": "房租"]
 
     private static let all: [String: Sprite] = [
         "肉类": Sprite(palette: ["o": line, "r": 0xD9534F, "R": 0xF08A7E, "w": 0xF6D2C4], rows: [
@@ -59,6 +59,18 @@ enum Sprites {
         "外食": Sprite(palette: ["o": line, "y": 0xF5D36B, "Y": 0xE0A93A, "E": 0xFBF0D4, "e": 0xF6B3A8, "R": 0xC9553D], rows: [
             "...oyyyyyyo...", "..oyYyyYyyYo..", ".oyyyyyyyyyyo.", "oEEEEEEEEEEEEo", "oEeEEEEEEeEEEo", ".oRRRRRRRRRRo.",
             "..oRRRRRRRRo..", "...oooooooo..."]),
+        "房租": Sprite(palette: ["o": line, "R": 0xD9534F, "W": 0xFBF0D4, "d": 0x8A5A34, "b": 0x7BB8EA], rows: [
+            "......oo......", ".....oRRo.....", "....oRRRRo....", "...oRRRRRRo...", "..oRRRRRRRRo..", ".oRRRRRRRRRRo.",
+            "oooooooooooooo", ".oWWWWWWWWWWo.", ".oWbbWWddWWWo.", ".oWbbWWddWWWo.", ".oWWWWWddWWWo.", ".oooooooooooo."]),
+        "水电": Sprite(palette: ["o": line, "Y": 0xF5D36B], rows: [
+            "......oooo....", ".....oYYYYo...", "....oYYYYo....", "...oYYYYo.....", "..oYYYYYYYYo..", "...ooooYYYo...",
+            "......oYYo....", ".....oYYo.....", "....oYYo......", ".....oo......."]),
+        "燃气": Sprite(palette: ["o": line, "R": 0xF08A3C, "Y": 0xF5D36B, "W": 0xFFF6DC], rows: [
+            "......oo......", ".....oRRo.....", "....oRRRRo.oo.", "...oRRYYRoRRo.", "..oRRYYYYRRRo.", "..oRYYYYYYRRo.",
+            "..oRYYWWYYRRo.", "..oRYWWWWYRRo.", "...oRYWWYRRo..", "....oRRRRRo...", ".....oooooo..."]),
+        "话费": Sprite(palette: ["o": line, "P": 0x5F6FD0, "s": 0x9FD6F0, "L": 0xFFFFFF], rows: [
+            "....oooooo....", "...oPPPPPPo...", "...oPssssPo...", "...oPssssPo...", "...oPsLLsPo...", "...oPssssPo...",
+            "...oPssssPo...", "...oPPPPPPo...", "...oPPooPPo...", "...oPPPPPPo...", "....oooooo...."]),
         "税": Sprite(palette: ["o": line, "W": 0xFFFAF0, "k": 0x8A7A6A], rows: [
             "..oooooooooo..", ".oWWWWWWWWWWo.", ".oWkkkkWWWWWo.", ".oWWWWWWWWWWo.", ".oWkkkkkkkWWo.", ".oWWWWWWWWWWo.",
             ".oWkkkWWWWWWo.", ".oWWWWWWWWWWo.", ".oWoWoWoWoWWo.", "..o.o.o.o.o..."]),

@@ -40,6 +40,7 @@ struct SettingsView: View {
                             if value > 0 { store.monthlyBudget = value }
                         }
                 }
+                RecurringSection()
                 ModelSettings()
                 Labeled("备份（共 \(store.receipts.count) 张小票、\(store.incomes.count) 笔收入，只保存在这台手机上。删除 App 或换手机前请先导出）") {
                     Button("导出备份", systemImage: "square.and.arrow.up") { askExport = true }

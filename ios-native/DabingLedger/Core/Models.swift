@@ -1,13 +1,14 @@
 import Foundation
 import SwiftData
 
-let builtinCategories = ["肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料", "零食", "饮料", "日用品", "交通", "服装", "外食", "税", "其他"]
-private let builtinGroups = ["食材", "零食饮料", "日用品", "交通", "服装", "外食", "其他"]
+let builtinCategories = ["肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料", "零食", "饮料", "日用品", "交通", "服装", "外食", "房租", "水电", "燃气", "话费", "税", "其他"]
+private let builtinGroups = ["食材", "零食饮料", "日用品", "交通", "服装", "外食", "固定支出", "其他"]
 
 /// 用户自己加的分类。
 enum CustomCategories {
     private static let key = "customCategories"
-    static var all: [String] { UserDefaults.standard.stringArray(forKey: key) ?? [] }
+    /// 以前自己加过、现在已经内置的名字（比如「房租」）不再重复列出。
+    static var all: [String] { (UserDefaults.standard.stringArray(forKey: key) ?? []).filter { !builtinCategories.contains($0) } }
     /// 返回实际使用的名字；空白返回 nil，重名直接用已有的。
     static func add(_ name: String) -> String? {
         let n = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(8))
@@ -30,6 +31,7 @@ func groupOf(_ category: String) -> String {
     switch category {
     case "零食", "饮料": return "零食饮料"
     case "日用品", "交通", "服装", "外食": return category
+    case "房租", "水电", "燃气", "话费": return "固定支出"
     case "税", "其他": return "其他"
     case "肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料": return "食材"
     default: return allGroups.contains(category) ? category : "其他"

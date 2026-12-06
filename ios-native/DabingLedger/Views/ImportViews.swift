@@ -52,7 +52,11 @@ struct ScanView: View {
                     Label("从相册导入", systemImage: "photo")
                 }
                 .buttonStyle(BigButtonStyle(theme: store.theme, filled: !LLM.configured))
-                Button("不拍照，手动记一笔") { manual(nil) }
+                Button { manual(nil) } label: {
+                    Label("手动记一笔", systemImage: "pencil")
+                }
+                .buttonStyle(BigButtonStyle(theme: store.theme))
+                Divider().overlay(store.theme.divider).padding(.vertical, 4)
                 Button("背面双击记账怎么设置") { flow = .screenshots(nil) }.font(.footnote)
             }
         }

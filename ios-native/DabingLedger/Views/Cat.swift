@@ -79,6 +79,25 @@ struct CatEars: View {
     }
 }
 
+/// 「扫小票」按钮的图案：相机取景框四个角，中间一只猫爪。
+struct ScanMark: View {
+    var color: Color
+    var body: some View {
+        ZStack {
+            Path { p in
+                let a: CGFloat = 1.5, b: CGFloat = 9, c: CGFloat = 26.5, w: CGFloat = 28
+                p.move(to: CGPoint(x: a, y: b)); p.addLine(to: CGPoint(x: a, y: a)); p.addLine(to: CGPoint(x: b, y: a))
+                p.move(to: CGPoint(x: w - b, y: a)); p.addLine(to: CGPoint(x: c, y: a)); p.addLine(to: CGPoint(x: c, y: b))
+                p.move(to: CGPoint(x: c, y: w - b)); p.addLine(to: CGPoint(x: c, y: c)); p.addLine(to: CGPoint(x: w - b, y: c))
+                p.move(to: CGPoint(x: b, y: c)); p.addLine(to: CGPoint(x: a, y: c)); p.addLine(to: CGPoint(x: a, y: w - b))
+            }
+            .stroke(color, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+            Paw(size: 15, color: color)
+        }
+        .frame(width: 28, height: 28)
+    }
+}
+
 /// 卡片上沿探出半个猫头：进页面时探出来，过一会儿缩回去只剩耳朵，点耳朵再探出来。
 struct PeekHead: View {
     @Environment(Store.self) private var store
@@ -142,12 +161,16 @@ struct PeekHead: View {
 /// 从底栏上沿探出头的猫。
 struct PeekCat: View {
     @Environment(Store.self) private var store
+    var tap: () -> Void = {}
+    @State private var hop = false
     var body: some View {
         let cyber = store.cyber
         let edge = cyber ? Color(hex: 0x22E6F2) : Color(hex: 0xEADFCF)
         Canvas { g, _ in
             let body = Color(hex: cyber ? 0x231B3F : 0xC8A77B)
-            g.draw(svg("M6 34 C6 14 20 6 45 6 C70 6 84 14 84 34 Z"), fill: body, stroke: edge, width: 2)
+            // 身子往下多画一截：蹦起来的时候露出来，头和底栏之间不会是空的。
+            g.draw(svg("M6 46 L6 34 C6 14 20 6 45 6 C70 6 84 14 84 34 L84 46 Z"), fill: body)
+            g.draw(svg("M6 46 L6 34 C6 14 20 6 45 6 C70 6 84 14 84 34 L84 46"), stroke: edge, width: 2)
             g.draw(svg("M12 22 L16 0 L32 10 Z"), fill: body, stroke: edge, width: 2)
             g.draw(svg("M78 22 L74 0 L58 10 Z"), fill: body, stroke: edge, width: 2)
             g.draw(svg("M36 10 L40 17 L45 12 L50 17 L54 10"), stroke: Color(hex: cyber ? 0xFF3DA8 : 0x3B2F25), width: 2.5)
@@ -156,8 +179,23 @@ struct PeekCat: View {
                 g.draw(oval(x, 26, 1.8, 4), fill: Color(hex: 0x1A1614))
             }
         }
-        .frame(width: 90, height: 34)
-        .allowsHitTesting(false)
+        .frame(width: 90, height: 46)
+        .offset(y: hop ? 0 : 12)
+        .frame(width: 90, height: 46, alignment: .top)
+        .clipped()
+        .contentShape(.rect)
+        .onTapGesture {
+            // 先往上蹦一下，再打开对话框。
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.5)) { hop = true }
+            Task {
+                try? await Task.sleep(for: .milliseconds(250))
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { hop = false }
+                tap()
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("跟大饼聊")
+        .accessibilityAddTraits(.isButton)
     }
 }
 

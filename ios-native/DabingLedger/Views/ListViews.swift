@@ -20,14 +20,14 @@ struct DetailsView: View {
         }
         let hits = searching ? list.flatMap { r in r.items.filter { hit(r, $0) } } : []
         let days = Dictionary(grouping: list) { Calendar.current.startOfDay(for: $0.date) }.sorted { $0.key > $1.key }
-        let tags = allCategories.filter { c in store.receipts.contains { $0.items.contains { $0.category == c } } }
+        let tags = allCategories
 
         List {
             Section {
                 Text("明细").font(.title.bold())
                 SearchField(prompt: "搜索店名、商品或标签，例如 日用品", text: $query)
                 if !tags.isEmpty {
-                    Chips(options: tags, selected: { $0 == tag }) { tag = tag == $0 ? nil : $0 }
+                    Chips(options: tags, selected: { $0 == tag }, tap: { tag = tag == $0 ? nil : $0 }, icons: { $0 })
                 }
                 PillPicker(options: ["全部 \(store.receipts.count)", "待确认 \(store.receipts.filter(\.needsReview).count)"],
                            selection: Binding(get: { reviewOnly ? 1 : 0 }, set: { reviewOnly = $0 == 1 }))
