@@ -318,8 +318,9 @@ enum Images {
         let file = BackupFile(
             app: "receipt-lens", schemaVersion: 1, exportedAt: Date(), receipts: allReceipts, incomes: incomes,
             settings: .init(monthlyBudget: monthlyBudget, accent: "green", currency: currency),
-            ignoredDuplicates: Array(ignored), images: images, ledgers: ledgers)
-        let url = URL.temporaryDirectory.appending(path: "backup_\(Fmt.day(Date()))\(includeImages ? "_images" : "").json")
+            ignoredDuplicates: Array(ignored), images: images, ledgers: ledgers,
+            recurring: recurring, categoryBudgets: categoryBudgets, accounts: accounts)
+        let url = URL.temporaryDirectory.appending(path: "backup_\(Date().formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)_\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)", locale: .init(identifier: "en_US_POSIX"), timeZone: .current, calendar: .current)))\(includeImages ? "_images" : "").json")
         try BackupFile.encoder.encode(file).write(to: url)
         return url
     }
@@ -337,6 +338,16 @@ enum Images {
         if replace || !hasData {
             currency = incoming
             if replace, let budget = file.settings?.monthlyBudget { monthlyBudget = max(1, budget) }
+        }
+        // 固定收支、账户、分类预算：覆盖时整个换掉，合并时只补现在没有的。
+        if replace {
+            recurring = file.recurring ?? []
+            accounts = file.accounts ?? []
+            categoryBudgets = file.categoryBudgets ?? [:]
+        } else {
+            recurring += (file.recurring ?? []).filter { r in !recurring.contains { $0.id == r.id } }
+            accounts += (file.accounts ?? []).filter { a in !accounts.contains { $0.name == a.name } }
+            categoryBudgets.merge(file.categoryBudgets ?? [:]) { mine, _ in mine }
         }
         // 备份里的账本合并进来，没有对应账本的小票就退回个人账本。
         for ledger in file.ledgers ?? [] where !ledgers.contains(where: { $0.id == ledger.id }) { ledgers.append(ledger) }
@@ -370,6 +381,9 @@ struct BackupFile: Codable {
     var ignoredDuplicates: [String]?
     var images: [String: String]?
     var ledgers: [Ledger]?
+    var recurring: [RecurringRule]?
+    var categoryBudgets: [String: Int]?
+    var accounts: [Account]?
 
     /// 旧版的日期是带毫秒的 ISO 字符串。
     static var encoder: JSONEncoder {

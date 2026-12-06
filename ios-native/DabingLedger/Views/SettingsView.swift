@@ -15,17 +15,28 @@ struct SettingsView: View {
     @State private var backup: BackupFile?
     @State private var askReplace: BackupFile?
     @State private var askClear = false
+    /// 抽屉里点了哪一类，这一页就只显示那一类。
+    var tab = 0
+
+    static let tabs: [(name: String, icon: String)] = [
+        ("外观", "paintpalette"), ("记账", "yensign.circle"), ("账本", "books.vertical"),
+        ("固定收支", "repeat"), ("大饼", "sparkles"), ("数据", "externaldrive"),
+    ]
 
     var body: some View {
         let theme = store.theme
+        HStack(spacing: 0) {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if tab == 0 {
                 Labeled("界面风格") {
                     HStack(alignment: .top, spacing: 12) {
                         themeOption(cyber: false, name: "普通", desc: "奶油色底、咖啡棕，温暖可爱")
                         themeOption(cyber: true, name: "赛博", desc: "深蓝网格、霓虹发光，未来感")
                     }
                 }
+                }
+                if tab == 1 {
                 Labeled("记账货币\(busy ? "（正在处理…）" : "")") {
                     Chips(options: Money.all.map(\.name), selected: { $0 == Money.name(store.currency) }) { name in
                         let code = Money.all.first { $0.name == name }?.code
@@ -41,11 +52,13 @@ struct SettingsView: View {
                             if value > 0 { store.monthlyBudget = value }
                         }
                 }
-                LedgerSection()
                 CategoryBudgetSection()
-                RecurringSection()
-                ModelSettings()
-                Labeled("备份（共 \(store.receipts.count) 张小票、\(store.incomes.count) 笔收入，只保存在这台手机上。删除 App 或换手机前请先导出）") {
+                }
+                if tab == 2 { LedgerSection() }
+                if tab == 3 { RecurringSection() }
+                if tab == 4 { ModelSettings() }
+                if tab == 5 {
+                Labeled("备份（共 \(store.allReceipts.count) 张小票、\(store.incomes.count) 笔收入，只保存在这台手机上。删除 App 或换手机前请先导出）") {
                     Button("导出备份", systemImage: "square.and.arrow.up") { askExport = true }
                         .buttonStyle(BigButtonStyle(theme: theme))
                     if let shareURL { ShareLink("分享 \(shareURL.lastPathComponent)", item: shareURL) }
@@ -67,12 +80,14 @@ struct SettingsView: View {
                     Button("清空所有数据", systemImage: "trash") { askClear = true }
                         .buttonStyle(BigButtonStyle(theme: theme))
                 }
+                }
             }
-            .padding(20)
+            .padding(16)
+        }
         }
         .keyboardDone()
         .themed(store.theme)
-        .navigationTitle("设置")
+        .navigationTitle(Self.tabs[tab].name)
         .onAppear { budget = Money.input(store.monthlyBudget) }
         .alert("改用\(Money.name(newCurrency ?? ""))记账？", isPresented: presented($newCurrency), presenting: newCurrency) { code in
             Button("取消", role: .cancel) {}
@@ -88,7 +103,7 @@ struct SettingsView: View {
             Button("覆盖现有数据", role: .destructive) { askReplace = file }
             Button("取消", role: .cancel) {}
         } message: { file in
-            Text("小票 \(file.receipts.count) 张，收入 \(file.incomes?.count ?? 0) 笔。\n「合并」只加入新记录；「覆盖」会换掉手机上的 \(store.receipts.count) 张小票和 \(store.incomes.count) 笔收入。")
+            Text("小票 \(file.receipts.count) 张，收入 \(file.incomes?.count ?? 0) 笔，固定收支 \(file.recurring?.count ?? 0) 条，账户 \(file.accounts?.count ?? 0) 个，分类预算 \(file.categoryBudgets?.count ?? 0) 个。\n「合并」只加入新记录；「覆盖」会换掉手机上的 \(store.allReceipts.count) 张小票和 \(store.incomes.count) 笔收入。")
         }
         .alert("确定覆盖？", isPresented: presented($askReplace), presenting: askReplace) { file in
             Button("取消", role: .cancel) {}
@@ -190,6 +205,7 @@ struct SettingsView: View {
             budget = Money.input(store.monthlyBudget)
             let groups = Duplicates.groups(store.receipts, ignored: store.ignored).count
             message = "\(replace ? "已恢复" : "新加入") \(added.receipts) 张小票、\(added.incomes) 笔收入。"
+                + "\n现在有固定收支 \(store.recurring.count) 条、账户 \(store.accounts.count) 个、分类预算 \(store.categoryBudgets.count) 个。"
                 + (groups > 0 ? "\n发现 \(groups) 组可能重复的小票，可以在「检查全部重复」里处理。" : "")
         } catch {
             message = error.localizedDescription

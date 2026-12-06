@@ -24,7 +24,7 @@ import SwiftUI
 }
 
 enum Route: Hashable {
-    case receipt(String), calendar(Date), stats(Date), settings, duplicates
+    case receipt(String), calendar(Date), stats(Date), settings(Int), duplicates, help
 }
 
 /// 全屏流程：拍小票 / 上传截图 / 确认页。
@@ -60,6 +60,95 @@ struct RootView: View {
     @State private var flow: Flow?
     @State private var chatting = false
     @State private var showMore = false
+    @State private var drawer = false
+
+    @State private var dragX: CGFloat = 0
+    private let drawerWidth: CGFloat = 290
+
+    /// 「版本 1.0（12）」
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let v = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let b = info?["CFBundleVersion"] as? String ?? "?"
+        return "版本 \(v)（\(b)）"
+    }
+
+    /// 主页现在向右推了多少（0 = 关着，drawerWidth = 全开），手指拖动时跟着走。
+    private var shift: CGFloat { min(drawerWidth, max(0, (drawer ? drawerWidth : 0) + dragX)) }
+
+    private func setDrawer(_ on: Bool) {
+        withAnimation(.easeOut(duration: 0.22)) { drawer = on; dragX = 0 }
+    }
+
+    /// 横着拖：关着时从主页往右拉开，开着时往左推回去。
+    /// 开始拖之后，下面的滚动和按钮点击都会被取消，所以不会抖，也不会顺手点到按钮。
+    private var drawerPan: some View {
+        DrawerPan(
+            canBegin: { vx in
+                drawer ? vx < 0 : (vx > 0 && tab == 0 && path.isEmpty && flow == nil && !chatting)
+            },
+            changed: { dragX = $0 },
+            ended: { t, v in
+                let end = (drawer ? drawerWidth : 0) + t + v * 0.2
+                setDrawer(end > drawerWidth / 2)
+            })
+    }
+
+    /// 像 X 那样：设置菜单在主页后面，主页被推到右边，点哪一类就进哪一类设置。
+    private var drawerPanel: some View {
+        let theme = store.theme
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                CatAvatar(size: 44)
+                Text("大饼记账").font(store.cyber ? Theme.pixel(22) : .title3.weight(.black))
+            }
+            .padding(.bottom, 18)
+            Text("设置").font(.caption).foregroundStyle(theme.secondary).padding(.bottom, 4)
+            ForEach(SettingsView.tabs.indices, id: \.self) { i in
+                Button {
+                    // 主页直接回到原位不要滑动，免得和设置页一起从右往左走。
+                    var instant = Transaction()
+                    instant.disablesAnimations = true
+                    withTransaction(instant) { drawer = false; dragX = 0 }
+                    path = [.settings(i)]
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: SettingsView.tabs[i].icon).font(.system(size: 20)).frame(width: 28)
+                        Text(SettingsView.tabs[i].name).font(.system(size: 17, weight: .semibold))
+                        Spacer()
+                    }
+                    .frame(height: 50)
+                    .contentShape(Rectangle())
+                }
+            }
+            Spacer()
+            // 横线下面是应用本身的信息，和上面的设置分开。
+            Rectangle().fill(theme.divider).frame(height: 1).padding(.vertical, 8)
+            Button {
+                var instant = Transaction()
+                instant.disablesAnimations = true
+                withTransaction(instant) { drawer = false; dragX = 0 }
+                path = [.help]
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "questionmark.circle").font(.system(size: 18)).frame(width: 28)
+                    Text("帮助").font(.system(size: 15, weight: .semibold))
+                    Spacer()
+                }
+                .frame(height: 44)
+                .contentShape(Rectangle())
+            }
+            Text("大饼记账 \(Self.version)")
+                .font(.caption).foregroundStyle(theme.secondary)
+                .padding(.bottom, 24)
+        }
+        .foregroundStyle(theme.text)
+        .padding(.horizontal, 22).padding(.top, 60)
+        .frame(width: drawerWidth)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.background.ignoresSafeArea())
+        .accessibilityHidden(!drawer)
+    }
     @Environment(\.scenePhase) private var scenePhase
 
     /// 「更多」弹出的小菜单：原来首页右上角的三个入口。
@@ -97,17 +186,23 @@ struct RootView: View {
     }
 
     var body: some View {
+        ZStack(alignment: .leading) {
+        drawerPanel
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 Group {
                     switch tab {
-                    case 0: HomeView(path: $path, showAll: { tab = 2 })
+                    case 0: HomeView(path: $path, showAll: { tab = 2 }, openMenu: { setDrawer(true) })
                     case 1: PricesView()
                     default: DetailsView(path: $path)
                     }
                 }
                 .frame(maxHeight: .infinity)
                 bottomBar
+            }
+            // 抽屉开着时，主页只当一块盖子：点一下收回去，不触发下面的按钮。
+            .overlay {
+                if shift > 0 { Color.clear.contentShape(Rectangle()).onTapGesture { setDrawer(false) } }
             }
             .background(store.theme.background.ignoresSafeArea())
             .overlay {
@@ -125,17 +220,23 @@ struct RootView: View {
                 case .receipt(let id): ReceiptDetailView(id: id) { flow = .confirm($0) }
                 case .calendar(let month): CalendarView(month: month, path: $path)
                 case .stats(let month): StatsView(month: month, path: $path)
-                case .settings: SettingsView(path: $path)
+                case .settings(let tab): SettingsView(path: $path, tab: tab)
                 case .duplicates: DuplicatesView(path: $path)
+                case .help: HelpView()
                 }
             }
         }
+        .clipShape(.rect(cornerRadius: shift > 0 ? 28 : 0))
+        .shadow(color: .black.opacity(shift > 0 ? 0.22 : 0), radius: 14)
+        .offset(x: shift)
+        }
+        .background { drawerPan.frame(width: 0, height: 0) }
         .foregroundStyle(store.theme.text)
         .neonGrid()
         .fullScreenCover(item: $flow) { current in
             NavigationStack {
                 switch current {
-                case .scan: ScanView(flow: $flow) { flow = nil; path = [.settings] }
+                case .scan: ScanView(flow: $flow) { flow = nil; path = [.settings(4)] }
                 case .screenshots(let shot): ScreenshotsView(flow: $flow, shot: shot)
                 case .batch(let entries, let rates):
                     BatchView(entries: entries, manualRates: rates, close: { flow = nil }) {

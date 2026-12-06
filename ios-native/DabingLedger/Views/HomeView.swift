@@ -4,6 +4,7 @@ struct HomeView: View {
     @Environment(Store.self) private var store
     @Binding var path: [Route]
     var showAll: () -> Void
+    var openMenu: () -> Void = {}
     @State private var month = Date().startOfMonth
     @State private var editing: IncomeData?
     @State private var editLedger: Ledger?
@@ -31,7 +32,9 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
-                    CatAvatar(size: 44)
+                    Button(action: openMenu) { CatAvatar(size: 44) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("打开设置菜单")
                     VStack(alignment: .leading) {
                         Text("大饼记账").font(store.cyber ? Theme.pixel(24) : .title3.weight(.black))
                         if ledger == nil {
@@ -44,12 +47,6 @@ struct HomeView: View {
                         }
                     }
                     Spacer()
-                    Button("设置", systemImage: "gearshape") { path.append(.settings) }
-                        .labelStyle(.iconOnly)
-                        .frame(width: 40, height: 40)
-                        .foregroundStyle(store.cyber ? store.theme.accent : store.theme.text)
-                        .background(store.theme.card, in: .circle)
-                        .overlay(Circle().stroke(store.theme.divider))
                 }
 
                 Card {
