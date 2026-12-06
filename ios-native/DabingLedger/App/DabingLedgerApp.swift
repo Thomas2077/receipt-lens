@@ -62,6 +62,13 @@ struct RootView: View {
     @State private var showMore = false
     @State private var drawer = false
 
+    /// 桌面图标跟着界面风格走：赛博用赛博猫，普通用原来的图标。系统会弹一个「已更改图标」的提示，这个关不掉。
+    private func syncIcon() {
+        let name: String? = store.cyber ? "AppIconCyber" : nil
+        guard UIApplication.shared.supportsAlternateIcons, UIApplication.shared.alternateIconName != name else { return }
+        UIApplication.shared.setAlternateIconName(name)
+    }
+
     @State private var dragX: CGFloat = 0
     private let drawerWidth: CGFloat = 290
 
@@ -272,6 +279,7 @@ struct RootView: View {
             default: break
             }
         }
+        .onChange(of: store.cyber, initial: true) { syncIcon() }
         .onChange(of: scenePhase) {
             if scenePhase == .active {
                 store.postRecurring()

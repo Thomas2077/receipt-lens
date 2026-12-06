@@ -179,6 +179,7 @@ enum Convert {
             i.price = Money.minor(o * rate, to)
             return i
         }
+        if r.tax != 0 { next.tax = Money.minor(original(r.tax, nil, old, from) * rate, to) }
         let origTotal = r.printedTotal != 0 ? original(r.printedTotal, r.origTotal, old, from) : nil
         if r.printedTotal == 0 {
             next.printedTotal = 0

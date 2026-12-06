@@ -98,10 +98,10 @@ enum Recognition {
             confidence: confidence)
     }
 
-    /// 换算成记账货币、摊税，生成草稿。
+    /// 换算成记账货币，税额单独记，生成草稿。
     private static func draft(_ r: JSON, lines: [JSON], total: Double, date: Date, rate: Double, code: String) -> ReceiptData {
         let foreign = code != Money.home
-        var items = lines.map { line in
+        let items = lines.map { line in
             var i = item(line, price: Money.minor(number(line["price"]) * rate))
             if foreign { i.origPrice = number(line["price"]) }
             return i
@@ -113,11 +113,9 @@ enum Recognition {
         d.printedTotal = max(0, Money.minor(total * rate))
         let tax = Tax.amount(items, printedTotal: d.printedTotal, tax: Money.minor(number(r["tax_amount"]) * rate),
                              included: r["prices_include_tax"] as? Bool ?? true)
-        items = Tax.include(items, tax: tax)
+        // 商品保持小票上的原价，税单独记。
+        d.tax = tax
         if foreign {
-            if tax > 0 {
-                for i in items.indices { items[i].origPrice = (Money.major(items[i].price) / rate * 100).rounded() / 100 }
-            }
             d.fx = Fx(code: code, rate: rate)
             d.origTotal = total > 0 ? total : nil
         }

@@ -96,13 +96,16 @@ struct ReceiptData: Codable, Identifiable, Hashable {
     var origTotal: Double?
     /// 所属账本的 id，空表示默认的个人账本。
     var ledger: String?
+    /// 小票上印的消费税，商品价格保持小票上的原价，税单独记在这里（不是商品）。以前的小票把税摊进了商品，这一项是 0。
+    var tax = 0
 
     var mergeBackup: MergeBackup? {
         get { backupBox?.first }
         set { backupBox = newValue.map { [$0] } }
     }
 
-    var total: Int { items.reduce(0) { $0 + $1.price } }
+    var itemsTotal: Int { items.reduce(0) { $0 + $1.price } }
+    var total: Int { itemsTotal + tax }
     var count: Int { items.reduce(0) { $0 + $1.quantity } }
     var uncertainCount: Int { items.filter(\.isUncertain).count }
     var totalMatches: Bool { printedTotal == 0 || printedTotal == total }
@@ -117,7 +120,7 @@ struct ReceiptData: Codable, Identifiable, Hashable {
     init() {}
 
     enum CodingKeys: String, CodingKey {
-        case id, store, date, paymentMethod, imageUri, printedTotal, isConfirmed, items, mergeBackup, fx, origTotal, ledger
+        case id, store, date, paymentMethod, imageUri, printedTotal, isConfirmed, items, mergeBackup, fx, origTotal, ledger, tax
     }
 
     init(from decoder: Decoder) throws {
@@ -134,6 +137,7 @@ struct ReceiptData: Codable, Identifiable, Hashable {
         fx = try? c.decode(Fx.self, forKey: .fx)
         origTotal = try? c.decode(Double.self, forKey: .origTotal)
         ledger = try? c.decode(String.self, forKey: .ledger)
+        tax = (try? c.decode(Int.self, forKey: .tax)) ?? 0
     }
 
     func encode(to encoder: Encoder) throws {
@@ -150,6 +154,7 @@ struct ReceiptData: Codable, Identifiable, Hashable {
         try c.encodeIfPresent(fx, forKey: .fx)
         try c.encodeIfPresent(origTotal, forKey: .origTotal)
         try c.encodeIfPresent(ledger, forKey: .ledger)
+        if tax != 0 { try c.encode(tax, forKey: .tax) }
     }
 }
 

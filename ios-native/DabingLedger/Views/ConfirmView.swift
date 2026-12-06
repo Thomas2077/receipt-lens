@@ -131,6 +131,20 @@ struct ConfirmView: View {
                     }
                     .buttonStyle(.plain)
                     Divider().overlay(theme.divider)
+                    // 税不是商品，单独一行；点一下去「小票信息」里改。
+                    Button { editingInfo = true } label: {
+                        HStack {
+                            Text("消费税").font(.system(size: 15))
+                            Spacer()
+                            if receipt.tax != 0 { Amount(value: receipt.tax, size: 15) }
+                            else { Text("没有 · 点此填写").font(.system(size: 13)).foregroundStyle(theme.secondary) }
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 48)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    Divider().overlay(theme.divider)
                     HStack {
                         Text("合计（\(receipt.count) 件）").font(.system(size: 16, weight: .bold))
                         Spacer()
@@ -384,11 +398,13 @@ private struct InfoEditor: View {
     // 先改草稿，点确定才写回，取消不生效。
     @State private var next = ReceiptData()
     @State private var total = ""
+    @State private var taxText = ""
 
     var body: some View {
         let theme = store.theme
         EditorSheet(title: "小票信息", confirm: {
             next.printedTotal = Money.parse(total)
+            next.tax = max(0, Money.parse(taxText))
             receipt = next
         }) {
             Labeled("店铺") { TextField("例如 業務スーパー", text: $next.store).fieldBox(theme) }
@@ -405,12 +421,16 @@ private struct InfoEditor: View {
                     }
                 }
             }
+            Labeled("消费税（商品价格是税前时填，没有就不填）") {
+                TextField("0", text: $taxText).keyboardType(.decimalPad).fieldBox(theme)
+            }
             Labeled("小票上印的合计（不填就不核对）") {
                 TextField("0", text: $total).keyboardType(.decimalPad).fieldBox(theme)
             }
         }
         .onAppear {
             next = receipt
+            taxText = receipt.tax > 0 ? Money.input(receipt.tax) : ""
             total = receipt.printedTotal > 0 ? Money.input(receipt.printedTotal) : ""
         }
     }

@@ -13,6 +13,10 @@ extension Store {
                 lines.append([Fmt.day(r.date), "支出", r.store, i.category, i.translatedName.isEmpty ? i.originalName : i.translatedName,
                               String(i.quantity), Money.input(i.price), r.paymentMethod, "", book].map(cell).joined(separator: ","))
             }
+            // 税单独一行，这样表格里每张小票加起来和合计一致。
+            if r.tax != 0 {
+                lines.append([Fmt.day(r.date), "支出", r.store, "税", "消费税", "1", Money.input(r.tax), r.paymentMethod, "", book].map(cell).joined(separator: ","))
+            }
         }
         for n in incomes.sorted(by: { $0.date < $1.date }) {
             lines.append([Fmt.day(n.date), "收入", "", n.category, "", "1", Money.input(n.amount), "", n.note, "个人账本"].map(cell).joined(separator: ","))

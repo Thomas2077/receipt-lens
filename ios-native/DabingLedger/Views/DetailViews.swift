@@ -34,6 +34,13 @@ struct ReceiptDetailView: View {
                 .listRowBackground(theme.card)
                 Section {
                     ForEach(r.items) { ItemLine(item: $0) }
+                    if r.tax != 0 {
+                        HStack {
+                            Text("消费税")
+                            Spacer()
+                            Amount(value: r.tax, size: 15)
+                        }
+                    }
                     HStack {
                         Text("合计（\(r.count) 件）").bold()
                         Spacer()

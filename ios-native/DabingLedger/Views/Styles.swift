@@ -1,10 +1,25 @@
 import SwiftUI
 
-/// 赛博风格：没单独指定字体的文字统一用像素字体。（名字沿用 neonGrid，虚线横纹已去掉。）
+/// 赛博风格：没单独指定字体的文字统一用像素字体，再盖一层老电视的横纹。
 private struct NeonGrid: ViewModifier {
     @Environment(Store.self) private var store
     func body(content: Content) -> some View {
-        content.font(store.cyber ? Theme.pixel(14) : nil)
+        content
+            .font(store.cyber ? Theme.pixel(14) : nil)
+            .overlay { if store.cyber { Scanlines().ignoresSafeArea().allowsHitTesting(false) } }
+    }
+}
+
+/// 固定不动的细横线，不闪烁。
+private struct Scanlines: View {
+    var body: some View {
+        Canvas { context, size in
+            var y: CGFloat = 0
+            while y < size.height {
+                context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1)), with: .color(.black.opacity(0.2)))
+                y += 3
+            }
+        }
     }
 }
 

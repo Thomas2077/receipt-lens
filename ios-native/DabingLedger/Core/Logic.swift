@@ -70,7 +70,11 @@ enum Stats {
     }
     static func groupTotals(_ list: [ReceiptData]) -> [String: Int] {
         var out: [String: Int] = [:]
-        for r in list { for i in r.items { out[groupOf(i.category), default: 0] += i.price } }
+        for r in list {
+            for i in r.items { out[groupOf(i.category), default: 0] += i.price }
+            // 税单独记在小票上，统计里算进「其他」，这样各类加起来等于总支出。
+            if r.tax != 0 { out[groupOf("税"), default: 0] += r.tax }
+        }
         return out
     }
     static func compare(_ current: [ReceiptData], _ previous: [ReceiptData]) -> [GroupRow] {
@@ -230,7 +234,7 @@ enum Tax {
         return n.range(of: "^[(（]?(内|外)?(消費)?税(額|等)?[)）]?(\\d+%)?", options: .regularExpression) != nil
             && !n.contains("税込") && !n.contains("税抜")
     }
-    /// 价格是税前时要摊进去的税额。
+    /// 价格是税前时，小票要另记的税额。
     static func amount(_ items: [ReceiptItem], printedTotal: Int, tax: Int, included: Bool) -> Int {
         let sum = items.reduce(0) { $0 + $1.price }
         let diff = printedTotal - sum
@@ -242,23 +246,6 @@ enum Tax {
         if included { return 0 }
         if tax > 0 { return tax }
         return printedTotal > 0 && plausible ? diff : 0
-    }
-    /// 按金额比例分摊（最大余数法）。
-    static func include(_ items: [ReceiptItem], tax: Int) -> [ReceiptItem] {
-        let base = items.reduce(0) { $0 + max(0, $1.price) }
-        guard tax > 0, base > 0 else { return items }
-        let exact = items.map { Double(max(0, $0.price)) * Double(tax) / Double(base) }
-        var share = exact.map { Int($0.rounded(.down)) }
-        var left = tax - share.reduce(0, +)
-        for i in exact.indices.sorted(by: { exact[$0] - Double(share[$0]) > exact[$1] - Double(share[$1]) }) where left > 0 {
-            share[i] += 1
-            left -= 1
-        }
-        return items.indices.map { i in
-            var item = items[i]
-            item.price += share[i]
-            return item
-        }
     }
 }
 
