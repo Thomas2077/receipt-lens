@@ -29,8 +29,24 @@ private struct ProviderForm: View {
     @State private var loading = false
     @State private var error: String?
     @State private var poweringUp = false
+    @State private var asking = false
+    @State private var consented = false
 
-    /// 列表太长时，按输入框里的字筛选。
+    private func save() {
+        if !key.isEmpty {
+            provider.saveKey(key)
+            key = ""
+            hasKey = provider.apiKey != nil
+        }
+        if hasKey {
+            // 盖上来的动画自己做，系统的上滑动画关掉。
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) { poweringUp = true }
+        }
+    }
+
+    ///列表太长时，按输入框里的字筛选。
     private var shown: [String] {
         let matches = models.filter { model.isEmpty || $0.localizedCaseInsensitiveContains(model) }
         return Array((matches.isEmpty || models.contains(model) ? models : matches).prefix(40))
@@ -49,6 +65,7 @@ private struct ProviderForm: View {
                         .onChange(of: base) {
                             UserDefaults.standard.set(base, forKey: "llmBaseURL")
                             models = []
+                            consented = LLM.consented(provider)
                         }
                 }
             }
@@ -58,18 +75,15 @@ private struct ProviderForm: View {
                     .autocorrectionDisabled()
                     .fieldBox(theme)
                 Button("保存 Key") {
-                    provider.saveKey(key)
-                    key = ""
-                    hasKey = provider.apiKey != nil
-                    if hasKey {
-                        // 盖上来的动画自己做，系统的上滑动画关掉。
-                        var instant = Transaction()
-                        instant.disablesAnimations = true
-                        withTransaction(instant) { poweringUp = true }
-                    }
+                    if consented { save() } else { asking = true }
                 }
                 .buttonStyle(BigButtonStyle(theme: theme))
-                .disabled(key.isEmpty)
+                .disabled(key.isEmpty || provider.baseURL == nil)
+                if hasKey && !consented {
+                    Button("同意发送数据，开启 AI 功能") { asking = true }
+                        .buttonStyle(BigButtonStyle(theme: theme))
+                        .disabled(provider.baseURL == nil)
+                }
                 if hasKey {
                     Button("删除 Key", role: .destructive) {
                         provider.saveKey("")
@@ -97,7 +111,18 @@ private struct ProviderForm: View {
             PowerUpView { poweringUp = false }
                 .presentationBackground(.clear)
         }
+        .alert("数据会发给 \(provider.baseURL?.host() ?? provider.name)", isPresented: $asking) {
+            Button("同意") {
+                LLM.consent(provider)
+                consented = true
+                save()
+            }
+            Button("不同意", role: .cancel) {}
+        } message: {
+            Text("使用识别和聊天时，小票和截图图片、账单文字、你说的话转成的文字，以及回答问题需要的账目和余额，会发给这个第三方 AI 服务处理，按它的隐私政策保存和使用。不同意也可以手动记账。")
+        }
         .onAppear {
+            consented = LLM.consented(provider)
             base = provider.customBase
             model = provider.model
             hasKey = provider.apiKey != nil

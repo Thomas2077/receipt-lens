@@ -78,12 +78,21 @@ enum Provider: String, CaseIterable, Identifiable {
 enum LLM {
     static var configured: Bool {
         let p = Provider.current
-        return p.apiKey != nil && !p.model.isEmpty && p.baseURL != nil
+        return p.apiKey != nil && !p.model.isEmpty && p.baseURL != nil && consented(p)
     }
+
+    /// 用户同意过把账目内容发给这个服务器。按域名记，换了自定义地址要重新问。
+    static func consented(_ p: Provider) -> Bool {
+        UserDefaults.standard.bool(forKey: consentKey(p))
+    }
+    static func consent(_ p: Provider) {
+        UserDefaults.standard.set(true, forKey: consentKey(p))
+    }
+    private static func consentKey(_ p: Provider) -> String { "llmConsent.\(p.baseURL?.host() ?? "")" }
 
     static func send(_ body: JSON, timeout: TimeInterval = 60) async throws -> JSON {
         let provider = Provider.current
-        guard configured else { throw AppError("还没配置好模型，请到设置里填 API Key 并选择模型。") }
+        guard configured else { throw AppError("还没配置好模型，请到设置里填 API Key、选择模型，并同意发送数据。") }
         var payload = provider == .claude ? body : OpenAIFormat.request(body, provider: provider)
         payload["model"] = provider.model
         // 只有较新的 Claude 模型认识 effort。
