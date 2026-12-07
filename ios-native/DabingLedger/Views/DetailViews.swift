@@ -124,9 +124,10 @@ struct DuplicatesView: View {
 
 private let weekdays = ["日", "一", "二", "三", "四", "五", "六"]
 
-struct CalendarView: View {
+/// 月历：每天花了多少，点一天看明细。放在统计的「月度分类」里，月份跟着统计页走。
+struct CalendarGrid: View {
     @Environment(Store.self) private var store
-    @State var month: Date
+    var month: Date
     @Binding var path: [Route]
     @State private var day: Int?
     @State private var editing: IncomeData?
@@ -134,23 +135,12 @@ struct CalendarView: View {
     var body: some View {
         let theme = store.theme
         let days = Stats.daily(store.receipts, store.incomes, month: month)
-        let expense = days.values.reduce(0) { $0 + $1.expense }
-        let earned = days.values.reduce(0) { $0 + $1.income }
         let maxDay = max(1, days.values.map(\.expense).max() ?? 1)
         let first = Calendar.current.component(.weekday, from: month) - 1
         let count = Calendar.current.range(of: .day, in: .month, for: month)!.count
         let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
 
-        ScrollView {
-            VStack(spacing: 14) {
-                MonthStepper(label: Fmt.yearMonth(month)) { shift($0) }
-                Card {
-                    HStack {
-                        summary("支出", expense, theme.text)
-                        summary("收入", earned, theme.income)
-                        summary("结余", earned - expense, earned < expense ? theme.warning : theme.text)
-                    }
-                }
+        VStack(spacing: 14) {
                 LazyVGrid(columns: columns, spacing: 4) {
                     ForEach(weekdays, id: \.self) { Text($0).font(.caption).foregroundStyle(theme.secondary) }
                     ForEach(0..<(first + count), id: \.self) { index in
@@ -161,7 +151,7 @@ struct CalendarView: View {
                         }
                     }
                 }
-                Text("左右滑动切换月份，点某一天查看明细").font(.caption).foregroundStyle(theme.secondary)
+                Text("点某一天查看明细").font(.caption).foregroundStyle(theme.secondary)
                 if let day {
                     let total = days[day] ?? DayTotal()
                     let date = Calendar.current.date(byAdding: .day, value: day - 1, to: month)!.addingTimeInterval(43200)
@@ -184,21 +174,9 @@ struct CalendarView: View {
                         Button("这一天记一笔收入", systemImage: "plus") { editing = IncomeData(amount: 0, date: date) }
                     }
                 }
-            }
-            .padding(16)
         }
-        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { g in
-            guard abs(g.translation.width) > 50, abs(g.translation.width) > abs(g.translation.height) * 1.5 else { return }
-            shift(g.translation.width < 0 ? 1 : -1)
-        })
-        .background(theme.background.ignoresSafeArea())
-        .navigationTitle("日历")
+        .onChange(of: month) { day = nil }
         .sheet(item: $editing) { IncomeEditor(income: $0) }
-    }
-
-    private func shift(_ n: Int) {
-        month = month.addingMonths(n)
-        day = nil
     }
 
     private func cell(_ number: Int, _ total: DayTotal?, _ maxDay: Int) -> some View {
@@ -225,13 +203,6 @@ struct CalendarView: View {
         .buttonStyle(.plain)
     }
 
-    private func summary(_ title: String, _ value: Int, _ color: Color) -> some View {
-        VStack(alignment: .leading) {
-            Text(title).font(.caption)
-            Amount(value: value, size: 16, color: color)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }
 
 struct MonthStepper: View {

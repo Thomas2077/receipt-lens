@@ -148,7 +148,7 @@ struct SettingsView: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(cyber ? t.accent.opacity(0.45) : t.divider))
                     HStack(spacing: 6) {
                         Paw(size: 12, color: t.accent)
-                        Capsule().fill(t.color("食材")).frame(height: 3)
+                        Capsule().fill(t.color("食品")).frame(height: 3)
                     }
                 }
                 .padding(8)

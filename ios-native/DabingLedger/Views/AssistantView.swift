@@ -259,10 +259,10 @@ struct AssistantView: View {
         case "日用品": "basket"
         case "交通": "tram.fill"
         case "服装": "tshirt"
-        case "外食", "主食": "fork.knife"
-        case "饮料", "乳制品": "cup.and.saucer"
+        case "外食": "fork.knife"
+        case "饮料": "cup.and.saucer"
         case "零食": "birthday.cake"
-        case "肉类", "蛋", "蔬菜", "豆制品", "海鲜", "调味料": "carrot"
+        case "食品": "carrot"
         default: "yensign.circle"
         }
     }

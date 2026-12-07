@@ -24,7 +24,7 @@ import SwiftUI
 }
 
 enum Route: Hashable {
-    case receipt(String), calendar(Date), stats(Date), settings(Int), duplicates, help, about
+    case receipt(String), stats(Date), settings(Int), duplicates, help, about
 }
 
 /// 全屏流程：拍小票 / 上传截图 / 确认页。
@@ -59,7 +59,6 @@ struct RootView: View {
     @State private var path: [Route] = []
     @State private var flow: Flow?
     @State private var chatting = false
-    @State private var showMore = false
     @State private var drawer = false
 
     /// 桌面图标跟着界面风格走：赛博用赛博猫，普通用原来的图标。系统会弹一个「已更改图标」的提示，这个关不掉。
@@ -160,40 +159,6 @@ struct RootView: View {
     }
     @Environment(\.scenePhase) private var scenePhase
 
-    /// 「更多」弹出的小菜单：原来首页右上角的三个入口。
-    private var moreMenu: some View {
-        let theme = store.theme
-        let entries: [(String, String, () -> Void)] = [
-            ("日历", "calendar", { path = [.calendar(Date().startOfMonth)] }),
-            ("统计", "chart.pie", { path = [.stats(Date().startOfMonth)] }),
-        ]
-        return VStack(spacing: 0) {
-            ForEach(entries.indices, id: \.self) { i in
-                Button {
-                    showMore = false
-                    entries[i].2()
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: entries[i].1).frame(width: 22)
-                        Text(entries[i].0)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 14)
-                    .frame(height: 44)
-                    .foregroundStyle(theme.text)
-                }
-                if i < entries.count - 1 { Divider().overlay(theme.divider) }
-            }
-        }
-        .frame(width: 150)
-        .background(theme.card, in: .rect(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(theme.divider))
-        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
-        .padding(.trailing, 12)
-        .padding(.bottom, 64)
-        .transition(.scale(scale: 0.8, anchor: .bottomTrailing).combined(with: .opacity))
-    }
-
     var body: some View {
         ZStack(alignment: .leading) {
         drawerPanel
@@ -214,20 +179,10 @@ struct RootView: View {
                 if shift > 0 { Color.clear.contentShape(Rectangle()).onTapGesture { setDrawer(false) } }
             }
             .background(store.theme.background.ignoresSafeArea())
-            .overlay {
-                if showMore {
-                    ZStack(alignment: .bottomTrailing) {
-                        Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { showMore = false }
-                        moreMenu
-                    }
-                }
-            }
-            .animation(.spring(response: 0.3, dampingFraction: 0.75), value: showMore)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .receipt(let id): ReceiptDetailView(id: id) { flow = .confirm($0) }
-                case .calendar(let month): CalendarView(month: month, path: $path)
                 case .stats(let month): StatsView(month: month, path: $path)
                 case .settings(let tab): SettingsView(path: $path, tab: tab)
                 case .duplicates: DuplicatesView(path: $path)
@@ -305,7 +260,7 @@ struct RootView: View {
         HStack {
             HStack {
                 item("首页", "house", tab == 0) { tab = 0 }
-                item("价格", "chart.line.uptrend.xyaxis", tab == 1) { tab = 1 }
+                item("统计", "chart.pie", false) { path = [.stats(Date().startOfMonth)] }
             }
             .frame(maxWidth: .infinity)
             Button { flow = .scan } label: {
@@ -324,7 +279,7 @@ struct RootView: View {
             .offset(y: -20)
             .padding(.bottom, -20)
             HStack {
-                item("统计", "chart.pie", showMore) { showMore.toggle() }
+                item("价格", "chart.line.uptrend.xyaxis", tab == 1) { tab = 1 }
                 item("明细", "list.bullet", tab == 2) { tab = 2 }
             }
             .frame(maxWidth: .infinity)

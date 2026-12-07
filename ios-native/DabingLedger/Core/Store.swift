@@ -107,6 +107,8 @@ enum Images {
         let savedCurrent = UserDefaults.standard.string(forKey: "currentLedger")
         currentLedger = savedLedgers.contains { $0.id == savedCurrent } ? savedCurrent : nil
         categoryBudgets = UserDefaults.standard.data(forKey: "categoryBudgets").flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]
+        // 「食材」改名叫「食品」，以前设的预算跟过来。
+        if let old = categoryBudgets.removeValue(forKey: "食材") { categoryBudgets["食品"] = old }
         defaults.set(code, forKey: "currency")
         reload()
         postRecurring()
@@ -179,6 +181,21 @@ enum Images {
             commit()
         }
         return r
+    }
+
+    /// 分类改名或删除（删除时 new 传「其他」）：用到它的商品、固定收支和分类预算一起改。
+    func moveCategory(_ old: String, to new: String) {
+        for var r in allReceipts where r.items.contains(where: { $0.category == old }) {
+            for i in r.items.indices where r.items[i].category == old { r.items[i].category = new }
+            put(r)
+        }
+        recurring = recurring.map { rule in
+            var next = rule
+            if !rule.isIncome && rule.category == old { next.category = new }
+            return next
+        }
+        if let budget = categoryBudgets.removeValue(forKey: old), new != "其他" { categoryBudgets[new] = budget }
+        commit()
     }
 
     func deleteReceipts(inLedger id: String) {
@@ -349,6 +366,7 @@ enum Images {
             accounts += (file.accounts ?? []).filter { a in !accounts.contains { $0.name == a.name } }
             categoryBudgets.merge(file.categoryBudgets ?? [:]) { mine, _ in mine }
         }
+        if let old = categoryBudgets.removeValue(forKey: "食材") { categoryBudgets["食品"] = old }
         // 备份里的账本合并进来，没有对应账本的小票就退回个人账本。
         for ledger in file.ledgers ?? [] where !ledgers.contains(where: { $0.id == ledger.id }) { ledgers.append(ledger) }
         let haveReceipts = Set(allReceipts.map(\.id)), haveIncomes = Set(incomes.map(\.id))

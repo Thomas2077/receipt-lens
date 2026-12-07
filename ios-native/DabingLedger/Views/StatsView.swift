@@ -134,6 +134,8 @@ struct StatsView: View {
             }
             .frame(maxWidth: .infinity)
         }
+        SectionTitle("日历")
+        CalendarGrid(month: month, path: $path)
         SavingsCard(month: month)
         FlowCard(month: month, rows: rows) { group = $0 }
         Card {

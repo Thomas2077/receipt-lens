@@ -1,14 +1,47 @@
 import Foundation
 import SwiftData
 
-let builtinCategories = ["肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料", "零食", "饮料", "日用品", "交通", "服装", "外食", "房租", "水电", "燃气", "话费", "税", "其他"]
-private let builtinGroups = ["食材", "零食饮料", "日用品", "交通", "服装", "外食", "固定支出", "其他"]
+/// 以前分得很细的食材分类，现在统一叫「食品」；旧记录读出来时换过来。
+func mergedCategory(_ category: String) -> String {
+    ["食材", "肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料"].contains(category) ? "食品" : category
+}
+let builtinCategories = ["食品", "零食", "饮料", "日用品", "交通", "服装", "外食", "房租", "水电", "燃气", "话费", "税", "其他"]
+private let builtinGroups = ["食品", "零食饮料", "日用品", "交通", "服装", "外食", "固定支出", "其他"]
 
 /// 用户自己加的分类。
 enum CustomCategories {
     private static let key = "customCategories"
     /// 以前自己加过、现在已经内置的名字（比如「房租」）不再重复列出。
     static var all: [String] { (UserDefaults.standard.stringArray(forKey: key) ?? []).filter { !builtinCategories.contains($0) } }
+    /// 内置分类不能改名删除（统计归类和图标靠它），但可以收起来不在选择里出现。「其他」「税」一直保留。
+    private static let hiddenKey = "hiddenCategories"
+    static var hidden: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: hiddenKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: hiddenKey) }
+    }
+    /// 能不能把自己加的分类改成这个名字：不能空、不能和已有的重名。返回整理后的名字。
+    static func renamed(_ old: String, to name: String) -> String? {
+        let n = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(8))
+        if n.isEmpty || builtinCategories.contains(n) || builtinGroups.contains(n) || all.contains(n) { return nil }
+        UserDefaults.standard.set(all.map { $0 == old ? n : $0 }, forKey: key)
+        setIcon(icons[old], for: n)
+        setIcon(nil, for: old)
+        return n
+    }
+    static func remove(_ name: String) {
+        UserDefaults.standard.set(all.filter { $0 != name }, forKey: key)
+        setIcon(nil, for: name)
+    }
+
+    /// 自己加的分类选的图标：分类名 → 内置像素图标的名字。
+    private static let iconKey = "categoryIcons"
+    static var icons: [String: String] { UserDefaults.standard.dictionary(forKey: iconKey) as? [String: String] ?? [:] }
+    static func setIcon(_ icon: String?, for name: String) {
+        var next = icons
+        next[name] = icon
+        UserDefaults.standard.set(next, forKey: iconKey)
+    }
+
     /// 返回实际使用的名字；空白返回 nil，重名直接用已有的。
     static func add(_ name: String) -> String? {
         let n = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(8))
@@ -44,8 +77,9 @@ func groupOf(_ category: String) -> String {
     case "日用品", "交通", "服装", "外食": return category
     case "房租", "水电", "燃气", "话费": return "固定支出"
     case "税", "其他": return "其他"
-    case "肉类", "蛋", "蔬菜", "豆制品", "海鲜", "乳制品", "主食", "调味料": return "食材"
-    default: return allGroups.contains(category) ? category : "其他"
+    default:
+        let name = mergedCategory(category)
+        return allGroups.contains(name) ? name : "其他"
     }
 }
 
@@ -132,7 +166,11 @@ struct ReceiptData: Codable, Identifiable, Hashable {
         imageUri = try? c.decode(String.self, forKey: .imageUri)
         printedTotal = Int(((try? c.decode(Double.self, forKey: .printedTotal)) ?? 0).rounded())
         isConfirmed = (try? c.decode(Bool.self, forKey: .isConfirmed)) ?? true
-        items = try c.decode([ReceiptItem].self, forKey: .items)
+        items = try c.decode([ReceiptItem].self, forKey: .items).map { item in
+            var i = item
+            i.category = mergedCategory(i.category)
+            return i
+        }
         backupBox = (try? c.decode(MergeBackup.self, forKey: .mergeBackup)).map { [$0] }
         fx = try? c.decode(Fx.self, forKey: .fx)
         origTotal = try? c.decode(Double.self, forKey: .origTotal)

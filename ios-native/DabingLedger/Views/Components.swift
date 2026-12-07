@@ -75,29 +75,156 @@ struct Chips: View {
     }
 }
 
-/// 分类选择，末尾的「＋」可以自己加一个。
+/// 分类选择，末尾的「＋」可以自己加一个，「管理」里改名、删除、收起。
 struct CategoryChips: View {
     var selected: String
     var pick: (String) -> Void
     @State private var adding = false
+    @State private var managing = false
     @State private var name = ""
+    /// 分类存在 UserDefaults 里，改完靠它让这里重新读。
+    @State private var version = 0
     private static let plus = "＋ 添加"
+    private static let manage = "管理"
 
     var body: some View {
-        Chips(options: allCategories + [Self.plus], selected: { $0 == selected }, tap: { option in
+        let hidden = CustomCategories.hidden
+        let shown = allCategories.filter { !hidden.contains($0) || $0 == selected }
+        Chips(options: shown + [Self.plus, Self.manage], selected: { $0 == selected }, tap: { option in
             if option == Self.plus {
                 name = ""
                 adding = true
+            } else if option == Self.manage {
+                managing = true
             } else {
                 pick(option)
             }
-        }, icons: { $0 == Self.plus ? nil : $0 })
+        }, icons: { $0 == Self.plus || $0 == Self.manage ? nil : $0 })
+        .id(version)
         .alert("添加分类", isPresented: $adding) {
             TextField("例如 情绪进食", text: $name)
             Button("取消", role: .cancel) {}
             Button("添加") { if let added = CustomCategories.add(name) { pick(added) } }
         } message: {
             Text("最多 8 个字")
+        }
+        .sheet(isPresented: $managing, onDismiss: { version += 1 }) {
+            CategoryManager { old, new in
+                // 正在选着的分类被改名或删掉时，跟着换过去。
+                if old == selected { pick(new) }
+            }
+        }
+    }
+}
+
+/// 管理分类：自己加的可以改名、删除；内置的可以收起或恢复。
+private struct CategoryManager: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    var changed: (_ old: String, _ new: String) -> Void
+    @State private var custom = CustomCategories.all
+    @State private var hidden = CustomCategories.hidden
+    @State private var renaming: String?
+    @State private var deleting: String?
+    @State private var adding = false
+    @State private var name = ""
+    @State private var picking: String?
+    @State private var iconVersion = 0
+
+    var body: some View {
+        let theme = store.theme
+        NavigationStack {
+            List {
+                Section("自己加的（点图标换图标，点名字改名，左滑删除）") {
+                    ForEach(custom, id: \.self) { c in
+                        HStack(spacing: 12) {
+                            Button { picking = c } label: {
+                                SpriteIcon(category: c, size: 28).id(iconVersion)
+                                    .padding(4)
+                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(theme.divider))
+                            }
+                            .accessibilityLabel("换图标")
+                            Button(c) {
+                                name = c
+                                renaming = c
+                            }
+                            Spacer()
+                        }
+                        .buttonStyle(.borderless)
+                        .swipeActions { Button("删除") { deleting = c }.tint(theme.warning) }
+                    }
+                    Button("添加分类", systemImage: "plus") {
+                        name = ""
+                        adding = true
+                    }
+                }
+                .listRowBackground(theme.card)
+                Section("内置的（关掉就不在选择里出现，旧记录不变）") {
+                    ForEach(builtinCategories.filter { $0 != "其他" && $0 != "税" }, id: \.self) { c in
+                        Toggle(c, isOn: Binding(get: { !hidden.contains(c) }, set: { on in
+                            if on { hidden.remove(c) } else { hidden.insert(c) }
+                            CustomCategories.hidden = hidden
+                        }))
+                        .tint(theme.accent)
+                    }
+                }
+                .listRowBackground(theme.card)
+            }
+            .themed(theme)
+            .navigationTitle("管理分类")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("完成") { dismiss() } }
+            .alert("添加分类", isPresented: $adding) {
+                TextField("最多 8 个字", text: $name)
+                Button("取消", role: .cancel) {}
+                Button("添加") {
+                    let added = CustomCategories.add(name)
+                    custom = CustomCategories.all
+                    // 新加的分类接着挑图标。
+                    if let added, custom.contains(added) { picking = added }
+                }
+            }
+            .sheet(item: $picking) { category in
+                ScrollView {
+                    VStack(spacing: 16) {
+                        Text("给「\(category)」挑个图标").font(.headline)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
+                            ForEach(Sprites.names, id: \.self) { icon in
+                                Button {
+                                    CustomCategories.setIcon(icon, for: category)
+                                    iconVersion += 1
+                                    picking = nil
+                                } label: {
+                                    SpriteIcon(category: icon, size: 36).frame(width: 48, height: 48)
+                                }
+                                .accessibilityLabel(icon)
+                            }
+                        }
+                    }
+                    .padding(20)
+                }
+                .presentationDetents([.medium])
+                .presentationBackground(theme.background)
+            }
+            .alert("改名", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { old in
+                TextField("最多 8 个字", text: $name)
+                Button("取消", role: .cancel) {}
+                Button("保存") {
+                    guard let new = CustomCategories.renamed(old, to: name) else { return }
+                    store.moveCategory(old, to: new)
+                    custom = CustomCategories.all
+                    changed(old, new)
+                }
+            } message: { _ in Text("以前记在这个分类下的也会一起改。不能和已有分类重名。") }
+            .alert("删除分类？", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { old in
+                Button("取消", role: .cancel) {}
+                Button("删除", role: .destructive) {
+                    CustomCategories.remove(old)
+                    store.moveCategory(old, to: "其他")
+                    custom = CustomCategories.all
+                    changed(old, "其他")
+                }
+            } message: { old in Text("「\(old)」下的记录会改到「其他」。") }
         }
     }
 }

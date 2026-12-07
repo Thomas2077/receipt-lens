@@ -10,11 +10,14 @@ enum Sprites {
     private static let line: UInt = 0x4A2F27
 
     static func of(_ category: String) -> Sprite {
-        all[category] ?? all[alias[category] ?? "其他"] ?? all["其他"]!
+        let name = CustomCategories.icons[category] ?? category
+        return all[name] ?? all[alias[name] ?? "其他"] ?? all["其他"]!
     }
+    /// 可以给自己的分类挑的图标。
+    static var names: [String] { all.keys.sorted() }
 
     /// 大类名和少见分类借用的图标。
-    private static let alias = ["食材": "蔬菜", "零食饮料": "零食", "固定支出": "房租"]
+    private static let alias = ["食品": "蔬菜", "零食饮料": "零食", "固定支出": "房租"]
 
     private static let all: [String: Sprite] = [
         "现金": Sprite(palette: ["o": line, "G": 0x6FBF4A, "g": 0x4F9A35, "y": 0xF2C14E], rows: [

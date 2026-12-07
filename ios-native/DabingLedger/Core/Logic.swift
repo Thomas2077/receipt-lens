@@ -283,9 +283,9 @@ enum Translator {
         for (pattern, template) in quantities {
             if let r = t.range(of: pattern, options: .regularExpression) {
                 let suffix = String(t[r]).replacingOccurrences(of: pattern, with: template, options: .regularExpression)
-                return ("\(e.1) \(suffix)", e.2)
+                return ("\(e.1) \(suffix)", mergedCategory(e.2))
             }
         }
-        return (e.1, e.2)
+        return (e.1, mergedCategory(e.2))
     }
 }

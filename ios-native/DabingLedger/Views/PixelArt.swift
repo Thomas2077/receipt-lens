@@ -64,7 +64,7 @@ enum Pixel {
         case "日用品": bottle
         case "零食饮料": candy
         case "外食": bowl
-        case "食材": name == "主食" ? bowl : leaf
+        case "食品": leaf
         default: box
         }
     }

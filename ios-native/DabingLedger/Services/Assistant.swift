@@ -222,7 +222,7 @@ enum ChatRecord {
             guard let top = Stats.storeVisits(Stats.receipts(receipts, in: month)).first else { return Answer(text: "\(name)还没有小票记录。") }
             return Answer(text: "\(name)去得最多的是 \(top.store)，一共 \(top.visits) 次，花了 \(bold(top.total))。")
         }
-        let aliases = ["电车": "交通", "车费": "交通", "衣服": "服装", "外卖": "外食", "餐厅": "外食", "吃饭": "外食", "买菜": "食材", "日用": "日用品", "肉": "肉类", "鸡蛋": "蛋"]
+        let aliases = ["电车": "交通", "车费": "交通", "衣服": "服装", "外卖": "外食", "餐厅": "外食", "吃饭": "外食", "买菜": "食品", "食材": "食品", "日用": "日用品", "肉": "食品", "鸡蛋": "食品"]
         let target = (allGroups + allCategories).first(where: q.contains) ?? aliases.first { q.contains($0.key) }?.value
         if let target {
             let total = Stats.receipts(receipts, in: month).flatMap(\.items)
