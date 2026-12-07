@@ -240,7 +240,7 @@ struct StatsView: View {
         let total = rows.reduce(0) { $0 + $1.value }
         let prev = rows.reduce(0) { $0 + $1.prev }
         Card {
-            Text("\(year)年总支出").font(.caption)
+            Text("\(String(year))年总支出").font(.caption)
             Amount(value: total, size: 30)
             HStack {
                 Text("上一年 \(Money.format(prev))").font(.caption)
