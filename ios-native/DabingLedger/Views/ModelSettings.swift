@@ -31,6 +31,8 @@ private struct ProviderForm: View {
     @State private var poweringUp = false
     @State private var asking = false
     @State private var consented = false
+    @State private var testing = false
+    @State private var result: (ok: Bool, text: String)?
 
     private func save() {
         if !key.isEmpty {
@@ -38,11 +40,42 @@ private struct ProviderForm: View {
             key = ""
             hasKey = provider.apiKey != nil
         }
-        if hasKey {
-            // 盖上来的动画自己做，系统的上滑动画关掉。
-            var instant = Transaction()
-            instant.disablesAnimations = true
-            withTransaction(instant) { poweringUp = true }
+        if hasKey { test() }
+    }
+
+    /// 马上发一个很小的请求，Key 或模型有问题当场就能看到。
+    private func test() {
+        testing = true
+        result = nil
+        Task {
+            do {
+                if provider.model.isEmpty {
+                    // 还没选模型：先用模型列表验证 Key。
+                    models = try await LLM.models(provider)
+                    result = (true, "Key 可以用。在下面选一个模型，再点“测试”。")
+                } else {
+                    _ = try await LLM.send(["max_tokens": 256, "messages": [["role": "user", "content": "回复 OK"]]], timeout: 30)
+                    result = (true, "连接成功，\(provider.model) 可以用了。")
+                    // 盖上来的动画自己做，系统的上滑动画关掉。
+                    var instant = Transaction()
+                    instant.disablesAnimations = true
+                    withTransaction(instant) { poweringUp = true }
+                }
+            } catch {
+                result = (false, "测试没通过：\(error.localizedDescription)")
+            }
+            testing = false
+        }
+    }
+
+    /// 去哪里申请 Key。
+    private var keyPage: (url: String, note: String)? {
+        switch provider {
+        case .claude: ("https://platform.claude.com/settings/keys", "需要先充值。")
+        case .openai: ("https://platform.openai.com/api-keys", "需要先充值。")
+        case .gemini: ("https://aistudio.google.com/apikey", "有免费额度，只想试试选它最省事。免费额度有次数限制，内容可能被 Google 用来改进产品。")
+        case .deepseek: ("https://platform.deepseek.com/api_keys", "需要先充值。拍小票要能看图片的模型，先确认它有。")
+        case .custom: nil
         }
     }
 
@@ -69,6 +102,16 @@ private struct ProviderForm: View {
                         }
                 }
             }
+            if let keyPage, let url = URL(string: keyPage.url) {
+                Labeled("怎么申请 Key") {
+                    Text("1. 打开下面的网页并登录\n2. 新建一个 API Key，复制\n3. 回到这里粘贴并保存")
+                        .font(.subheadline)
+                    Link("去 \(provider.name) 申请 Key ↗", destination: url)
+                        .font(.subheadline.bold())
+                    Text("\(keyPage.note)\n费用由服务商收取，一张小票通常在几日元以内，具体看模型。")
+                        .font(.caption).foregroundStyle(theme.secondary)
+                }
+            }
             Labeled("\(provider.name) API Key（只保存在这台手机的钥匙串里）") {
                 SecureField(hasKey ? "已保存（输入新的可替换）" : "粘贴 API Key", text: $key)
                     .textInputAutocapitalization(.never)
@@ -84,9 +127,18 @@ private struct ProviderForm: View {
                         .buttonStyle(BigButtonStyle(theme: theme))
                         .disabled(provider.baseURL == nil)
                 }
+                if hasKey && consented {
+                    Button(testing ? "正在测试…" : "测试") { test() }
+                        .buttonStyle(BigButtonStyle(theme: theme))
+                        .disabled(testing || provider.baseURL == nil)
+                }
+                if let result {
+                    Text(result.text).font(.caption).foregroundStyle(result.ok ? theme.income : theme.warning)
+                }
                 if hasKey {
                     Button("删除 Key", role: .destructive) {
                         provider.saveKey("")
+                        result = nil
                         hasKey = false
                         models = []
                     }
