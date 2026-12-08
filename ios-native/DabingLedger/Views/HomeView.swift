@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var month = Date().startOfMonth
     @State private var editing: IncomeData?
     @State private var editLedger: Ledger?
+    @State private var editingBudget = false
 
     private var months: [Date] {
         var set = Set((0..<12).map { Date().addingMonths(-$0) })
@@ -77,15 +78,29 @@ struct HomeView: View {
                     if budget > 0 { PawBar(fraction: Double(total) / Double(max(1, budget)),
                            color: remaining < 0 ? theme.warning : theme.accent, height: 10, gradient: remaining >= 0)
                         .padding(.vertical, 6) }
-                    if budget > 0 { HStack {
-                        Text(ledger == nil ? "预算" : "总预算")
-                        Amount(value: budget, size: 12)
+                    HStack {
+                        // 铅笔提示预算随时能改：个人账本改每月预算，其他账本改总预算。
+                        Button {
+                            if let ledger { editLedger = ledger } else { editingBudget = true }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(budget > 0 ? (ledger == nil ? "预算" : "总预算") : (ledger == nil ? "设置预算" : "设置总预算"))
+                                if budget > 0 { Amount(value: budget, size: 12) }
+                                Image(systemName: "pencil").foregroundStyle(theme.accent)
+                            }
+                            .padding(.vertical, 4)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(ledger == nil ? "修改每月预算" : "修改总预算")
                         Spacer()
-                        Text(remaining >= 0 ? "还剩" : "超支")
-                            .foregroundStyle(remaining >= 0 ? theme.text : theme.warning)
-                        Amount(value: abs(remaining), size: 12, color: remaining >= 0 ? theme.text : theme.warning)
+                        if budget > 0 {
+                            Text(remaining >= 0 ? "还剩" : "超支")
+                                .foregroundStyle(remaining >= 0 ? theme.text : theme.warning)
+                            Amount(value: abs(remaining), size: 12, color: remaining >= 0 ? theme.text : theme.warning)
+                        }
                     }
-                    .font(.caption) }
+                    .font(.caption)
                     if let ledger {
                         Divider().overlay(theme.divider).padding(.vertical, 2)
                         Toggle(isOn: Binding(get: { ledger.includedInPersonal }, set: { on in
@@ -216,6 +231,7 @@ struct HomeView: View {
         }
         .sheet(item: $editing) { IncomeEditor(income: $0) }
         .sheet(item: $editLedger) { LedgerEditor(ledger: $0) }
+        .sheet(isPresented: $editingBudget) { BudgetEditor() }
     }
 
     private func stat(_ title: String, _ value: Int, _ color: Color) -> some View {

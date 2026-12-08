@@ -1,5 +1,24 @@
 import SwiftUI
 
+/// 首页铅笔打开的「每月预算」。
+struct BudgetEditor: View {
+    @Environment(Store.self) private var store
+    @State private var text = ""
+
+    var body: some View {
+        EditorSheet(title: "每月预算",
+                    disabled: Money.parse(text) <= 0,
+                    confirm: { store.monthlyBudget = Money.parse(text) }) {
+            Labeled("每月预算（\(Money.name(store.currency))）") {
+                TextField("预算", text: $text).keyboardType(.decimalPad).fieldBox(store.theme)
+            }
+        }
+        .onAppear { text = Money.input(store.monthlyBudget) }
+        // 内容很少，只占半屏，输入框和按钮落在拇指够得到的地方。
+        .presentationDetents([.medium])
+    }
+}
+
 /// 设置页的「分类预算」：给每个大类设一个月预算，首页超了会变红。
 struct CategoryBudgetSection: View {
     @Environment(Store.self) private var store
