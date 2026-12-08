@@ -104,4 +104,11 @@ receipt-lens/
 ## 说明
 
 - 目前只用开发签名装在 iPhone 上用过，没有上架 App Store。
-- 像素字体 Fusion Pixel 按 OFL 授权使用，见 `ios-native/DabingLedger/Fonts/FusionPixel-OFL.txt`。
+
+## 许可
+
+代码按 [MIT 许可证](LICENSE) 开源。
+
+以下内容**不在** MIT 许可范围内，保留所有权利：「大饼记账」名称、App 图标、狸花猫「大饼」的形象和相关图画（包括像素版），以及用到这些形象的截图和设计稿。
+
+像素字体 Fusion Pixel 按 OFL 授权使用，见 `ios-native/DabingLedger/Fonts/FusionPixel-OFL.txt`。
