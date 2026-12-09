@@ -67,6 +67,14 @@ enum Lang {
 
 }
 
+/// 内置分类名在界面上按语言显示；数据里仍存中文，自己加的分类原样显示。
+func catName(_ name: String) -> String {
+    guard builtinCategories.contains(name) || name == "零食饮料" || name == "固定支出" else { return name }
+    var resource = LocalizedStringResource(String.LocalizationValue(name))
+    resource.locale = Lang.current.locale
+    return String(localized: resource)
+}
+
 /// 翻译一句话。key 就是中文原文，没有翻译时原样显示。参数写字面量就会被收进字符串目录。
 func T(_ key: LocalizedStringResource) -> String {
     var resource = key

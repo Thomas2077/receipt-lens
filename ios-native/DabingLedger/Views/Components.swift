@@ -60,7 +60,7 @@ struct Chips: View {
                 Button { tap(option) } label: {
                     HStack(spacing: 6) {
                         if let name = icons?(option) { SpriteIcon(category: name, size: 20) }
-                        Text(option)
+                        Text(verbatim: catName(option))
                     }
                 }
                     .font(.system(size: 14))
@@ -275,7 +275,7 @@ struct ReceiptRow: View {
                     if receipt.needsReview { Tag(text: "待确认") }
                     // 个人账本里混着旅行等账本的小票时，标出它属于哪本。
                     if store.currentLedger == nil, let name = store.ledgers.first(where: { $0.id == receipt.ledger })?.name {
-                        Tag(text: LocalizedStringKey(name))
+                        Tag(text: LocalizedStringKey(catName(name)))
                     }
                 }
                 Text(receipt.items.first.map { T("\($0.shownName) 等 \(receipt.count) 件") } ?? T("\(receipt.count) 件"))
@@ -298,7 +298,7 @@ struct ItemLine: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.originalName + (item.quantity > 1 ? " ×\(item.quantity)" : "")).lineLimit(1)
                 // 日文界面第一行已经是原名，不再重复。
-                Text((Lang.current.resolved == .ja ? "" : "\(item.shownName) · ") + (item.isUncertain ? T("不确定，点击修改") : item.category))
+                Text((Lang.current.resolved == .ja ? "" : "\(item.shownName) · ") + (item.isUncertain ? T("不确定，点击修改") : catName(item.category)))
                     .font(.caption)
                     .foregroundStyle(item.isUncertain ? store.theme.warning : store.theme.secondary)
                     .lineLimit(1)

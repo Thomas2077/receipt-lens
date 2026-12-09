@@ -169,7 +169,7 @@ struct CalendarGrid: View {
                         ForEach(total.incomes) { i in
                             Button { editing = i } label: {
                                 HStack {
-                                    Text("\(i.category) \(i.note)")
+                                    Text("\(catName(i.category)) \(i.note)")
                                     Spacer()
                                     Amount(value: i.amount, color: theme.income)
                                 }

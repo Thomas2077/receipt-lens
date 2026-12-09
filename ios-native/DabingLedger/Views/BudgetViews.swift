@@ -44,7 +44,7 @@ private struct CategoryBudgetRow: View {
     var body: some View {
         HStack(spacing: 10) {
             SpriteIcon(category: group, size: 24)
-            Text(group).font(.system(size: 15))
+            Text(verbatim: catName(group)).font(.system(size: 15))
             Spacer()
             TextField("不限", text: $text)
                 .keyboardType(.decimalPad)

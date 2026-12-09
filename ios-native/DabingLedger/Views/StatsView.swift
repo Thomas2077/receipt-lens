@@ -194,7 +194,7 @@ struct StatsView: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(item.shownName + (item.quantity > 1 ? " ×\(item.quantity)" : "")).lineLimit(1)
-                                Text("\(item.category) · \(r.store) · \(Fmt.monthDay(r.date))").font(.caption).foregroundStyle(store.theme.secondary)
+                                Text("\(catName(item.category)) · \(r.store) · \(Fmt.monthDay(r.date))").font(.caption).foregroundStyle(store.theme.secondary)
                             }
                             Spacer()
                             Amount(value: item.price, size: 14)

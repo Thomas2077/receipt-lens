@@ -162,7 +162,7 @@ struct HomeView: View {
                             VStack(alignment: .trailing, spacing: 2) {
                                 HStack {
                                     SpriteIcon(category: group, size: 22)
-                                    Text(group).font(.system(size: 14)).frame(width: 64, alignment: .leading)
+                                    Text(verbatim: catName(group)).font(.system(size: 14)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 92, alignment: .leading)
                                     // 有预算的按预算算进度，没有的按最大的一类比。
                                     PawBar(fraction: limit > 0 ? min(1, Double(value) / Double(limit)) : Double(value) / Double(max(1, groups[0].value)),
                                            color: over ? theme.warning : theme.color(group))

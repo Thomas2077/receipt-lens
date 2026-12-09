@@ -212,7 +212,7 @@ struct AssistantView: View {
                             .background(theme.accent.opacity(0.12), in: .circle)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.title).font(.system(size: 15, weight: .bold)).lineLimit(1).strikethrough(gone)
-                            Text(category).font(.caption).foregroundStyle(theme.secondary)
+                            Text(verbatim: catName(category)).font(.caption).foregroundStyle(theme.secondary)
                         }
                         Spacer()
                         Amount(value: r.amount, size: 18)
