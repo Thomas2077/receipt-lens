@@ -16,7 +16,7 @@ import SwiftUI
             RootView()
                 .environment(store)
                 .environment(Inbox.shared)
-                .environment(\.locale, Locale(identifier: "zh_CN"))
+                .environment(\.locale, store.language.locale)
                 .tint(store.theme.accent)
                 .preferredColorScheme(store.cyber ? .dark : .light)
         }
@@ -76,7 +76,7 @@ struct RootView: View {
         let info = Bundle.main.infoDictionary
         let v = info?["CFBundleShortVersionString"] as? String ?? "?"
         let b = info?["CFBundleVersion"] as? String ?? "?"
-        return "版本 \(v)（\(b)）"
+        return T("版本 \(v)（\(b)）")
     }
 
     /// 主页现在向右推了多少（0 = 关着，drawerWidth = 全开），手指拖动时跟着走。
@@ -302,7 +302,7 @@ struct RootView: View {
                 } else {
                     CatTabIcon(title: title, selected: selected)
                 }
-                Text(title).font(store.cyber ? Theme.pixel(12) : .system(size: 11, weight: selected ? .bold : .regular))
+                Text(LocalizedStringKey(title)).font(store.cyber ? Theme.pixel(12) : .system(size: 11, weight: selected ? .bold : .regular))
             }
             .foregroundStyle(selected ? store.theme.accent : store.theme.secondary)
             .frame(maxWidth: .infinity, minHeight: 44)

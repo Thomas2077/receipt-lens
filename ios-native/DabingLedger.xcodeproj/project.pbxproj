@@ -94,7 +94,7 @@
 			buildConfigurationList = A1000000000000000000000A;
 			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
-			knownRegions = (en, Base, "zh-Hans", );
+			knownRegions = (en, Base, "zh-Hans", ja, );
 			mainGroup = A10000000000000000000003;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000004;

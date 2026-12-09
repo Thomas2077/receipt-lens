@@ -52,17 +52,17 @@ private struct ProviderForm: View {
                 if provider.model.isEmpty {
                     // 还没选模型：先用模型列表验证 Key。
                     models = try await LLM.models(provider)
-                    result = (true, "Key 可以用。在下面选一个模型，再点“测试”。")
+                    result = (true, T("Key 可以用。在下面选一个模型，再点“测试”。"))
                 } else {
                     _ = try await LLM.send(["max_tokens": 256, "messages": [["role": "user", "content": "回复 OK"]]], timeout: 30)
-                    result = (true, "连接成功，\(provider.model) 可以用了。")
+                    result = (true, T("连接成功，\(provider.model) 可以用了。"))
                     // 盖上来的动画自己做，系统的上滑动画关掉。
                     var instant = Transaction()
                     instant.disablesAnimations = true
                     withTransaction(instant) { poweringUp = true }
                 }
             } catch {
-                result = (false, "测试没通过：\(error.localizedDescription)")
+                result = (false, T("测试没通过：\(error.localizedDescription)"))
             }
             testing = false
         }
@@ -71,10 +71,10 @@ private struct ProviderForm: View {
     /// 去哪里申请 Key。
     private var keyPage: (url: String, note: String)? {
         switch provider {
-        case .claude: ("https://platform.claude.com/settings/keys", "需要先充值。")
-        case .openai: ("https://platform.openai.com/api-keys", "需要先充值。")
-        case .gemini: ("https://aistudio.google.com/apikey", "有免费额度，只想试试选它最省事。免费额度有次数限制，内容可能被 Google 用来改进产品。")
-        case .deepseek: ("https://platform.deepseek.com/api_keys", "需要先充值。拍小票要能看图片的模型，先确认它有。")
+        case .claude: ("https://platform.claude.com/settings/keys", T("需要先充值。"))
+        case .openai: ("https://platform.openai.com/api-keys", T("需要先充值。"))
+        case .gemini: ("https://aistudio.google.com/apikey", T("有免费额度，只想试试选它最省事。免费额度有次数限制，内容可能被 Google 用来改进产品。"))
+        case .deepseek: ("https://platform.deepseek.com/api_keys", T("需要先充值。拍小票要能看图片的模型，先确认它有。"))
         case .custom: nil
         }
     }

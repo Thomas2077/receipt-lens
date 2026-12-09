@@ -4,7 +4,7 @@ import SwiftUI
 struct HelpView: View {
     @Environment(Store.self) private var store
 
-    private let items: [(String, String)] = [
+    private let items: [(LocalizedStringKey, LocalizedStringKey)] = [
         ("怎么记一笔？", "点底部中间的「扫小票」拍照、选截图，或者选手动记一笔；也可以点猫头说一句话，让大饼帮你记。"),
         ("扫小票需要什么？", "要在设置的「大饼」里填模型的 API Key。Key 只保存在这台手机的钥匙串里。"),
         ("怎么设置「轻点背面」截屏记账？", """
@@ -22,7 +22,7 @@ struct HelpView: View {
         ("数据会丢吗？", "数据只在这台手机上。每天第一次打开会自动备份到「文件」App，也可以在设置的「数据」里手动导出。"),
     ]
 
-    @ViewBuilder private func shot(_ caption: String, _ name: String) -> some View {
+    @ViewBuilder private func shot(_ caption: LocalizedStringKey, _ name: String) -> some View {
         Text(caption).font(.caption).padding(.top, 6)
         Image(name).resizable().scaledToFit()
             .clipShape(.rect(cornerRadius: 10))
@@ -33,11 +33,12 @@ struct HelpView: View {
         let theme = store.theme
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ForEach(items, id: \.0) { q, a in
+                ForEach(items.indices, id: \.self) { i in
+                    let (q, a) = items[i]
                     VStack(alignment: .leading, spacing: 6) {
                         Text(q).font(.system(size: 15, weight: .semibold))
                         Text(a).font(.system(size: 14)).foregroundStyle(theme.secondary)
-                        if q.contains("设置「轻点背面」") {
+                        if i == 2 {
                             shot("第 1–4 步做好后是这样：", "HelpShortcut")
                             shot("第 5 步选中它：", "HelpBackTap")
                         }

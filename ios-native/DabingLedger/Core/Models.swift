@@ -90,6 +90,8 @@ struct ReceiptItem: Codable, Identifiable, Hashable {
     var id = newID()
     var originalName: String
     var translatedName: String
+    /// 英文名。以前的小票没有，显示时退回中文名。
+    var englishName: String?
     var category: String = "其他"
     /// 记账货币的最小单位
     var price: Int
@@ -98,6 +100,17 @@ struct ReceiptItem: Codable, Identifiable, Hashable {
     var productId: String?
     var maybeDuplicate: Bool?
     var origPrice: Double?
+
+    /// 按界面语言显示的商品名：中文、英文，日文就是小票上的原名。
+    var shownName: String {
+        let name: String
+        switch Lang.current.resolved {
+        case .ja: name = originalName
+        case .en: name = englishName.flatMap { $0.isEmpty ? nil : $0 } ?? translatedName
+        default: name = translatedName
+        }
+        return name.isEmpty ? originalName : name
+    }
 
     var isUncertain: Bool { confidence < uncertainThreshold }
     var unitPrice: Int { quantity > 0 ? Int((Double(price) / Double(quantity)).rounded()) : price }

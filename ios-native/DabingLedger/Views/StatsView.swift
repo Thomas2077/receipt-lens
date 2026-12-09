@@ -113,7 +113,8 @@ struct StatsView: View {
         let prevIncome = Stats.incomes(store.incomes, in: month.addingMonths(-1))
             .filter { !samePeriod || $0.date.dayNumber <= Date().dayNumber }
             .reduce(0) { $0 + $1.amount }
-        let prevTitle = samePeriod ? "上月同期" : "上月"
+        let prevTitle = samePeriod ? T("上月同期") : T("上月")
+        let thisTitle = T("本月")
 
         MonthStepper(label: Fmt.yearMonth(month)) {
             month = month.addingMonths($0)
@@ -175,11 +176,11 @@ struct StatsView: View {
                             .foregroundStyle(by: .value("月份", prevTitle))
                             .position(by: .value("月份", prevTitle))
                         BarMark(x: .value("分类", row.group), y: .value("金额", Money.major(row.value)))
-                            .foregroundStyle(by: .value("月份", "本月"))
-                            .position(by: .value("月份", "本月"))
+                            .foregroundStyle(by: .value("月份", thisTitle))
+                            .position(by: .value("月份", thisTitle))
                     }
                 }
-                .chartForegroundStyleScale([prevTitle: store.theme.secondary.opacity(0.4), "本月": store.theme.accent])
+                .chartForegroundStyleScale([prevTitle: store.theme.secondary.opacity(0.4), thisTitle: store.theme.accent])
                 .frame(height: 180)
             }
         }
@@ -192,7 +193,7 @@ struct StatsView: View {
                     Button { path.append(.receipt(r.id)) } label: {
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(item.translatedName + (item.quantity > 1 ? " ×\(item.quantity)" : "")).lineLimit(1)
+                                Text(item.shownName + (item.quantity > 1 ? " ×\(item.quantity)" : "")).lineLimit(1)
                                 Text("\(item.category) · \(r.store) · \(Fmt.monthDay(r.date))").font(.caption).foregroundStyle(store.theme.secondary)
                             }
                             Spacer()

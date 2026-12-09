@@ -68,6 +68,7 @@ enum Recognition {
         [
             "original_name": field("string", "商品名，原样照抄"),
             "chinese_name": field("string", "简体中文商品名，保留规格"),
+            "english_name": field("string", "English product name, keep size or quantity"),
             "category": field("string", values: allCategories),
             "price": field("number", "这一行的金额（用原币种，可以有小数），已减去折扣，写正数"),
             "quantity": field("integer", "数量，没写就是 1"),
@@ -88,10 +89,12 @@ enum Recognition {
     private static func item(_ raw: JSON, price: Int) -> ReceiptItem {
         let confidence = min(1, max(0, number(raw["confidence"])))
         let zh = string(raw["chinese_name"])
+        let en = string(raw["english_name"])
         let category = string(raw["category"])
         return ReceiptItem(
             originalName: string(raw["original_name"]),
             translatedName: confidence < uncertainThreshold ? "\(zh)？" : zh,
+            englishName: en.isEmpty ? nil : (confidence < uncertainThreshold ? "\(en)?" : en),
             category: allCategories.contains(category) ? category : "其他",
             price: price,
             quantity: max(1, Int(number(raw["quantity"]).rounded())),

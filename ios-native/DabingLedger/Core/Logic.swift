@@ -46,7 +46,7 @@ func productKey(_ name: String) -> String {
 extension ReceiptItem {
     func matches(_ keyword: String) -> Bool {
         let k = normalized(keyword)
-        return k.isEmpty || [originalName, translatedName, category, groupOf(category)].contains { normalized($0).contains(k) }
+        return k.isEmpty || [originalName, translatedName, englishName ?? "", category, groupOf(category)].contains { normalized($0).contains(k) }
     }
 }
 
@@ -110,7 +110,7 @@ enum Stats {
             for i in r.items {
                 // 税不是商品，不进价格追踪（旧记录里可能有）。
                 guard let key = i.productId, i.category != "税", !Tax.isTaxLine(i.originalName) else { continue }
-                var p = map[key] ?? Product(id: key, name: i.originalName, chineseName: i.translatedName, category: i.category, history: [])
+                var p = map[key] ?? Product(id: key, name: i.originalName, chineseName: i.shownName, category: i.category, history: [])
                 p.history.append(PricePoint(store: r.store, date: r.date, price: i.unitPrice))
                 p.category = i.category
                 map[key] = p

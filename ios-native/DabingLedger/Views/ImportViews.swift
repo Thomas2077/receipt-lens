@@ -86,7 +86,7 @@ struct ScanView: View {
                 for item in items {
                     if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { images.append(image) }
                 }
-                if images.count == items.count { importImages(images, screenshot: screenshot) } else { error = "有图片读取失败" }
+                if images.count == items.count { importImages(images, screenshot: screenshot) } else { error = T("有图片读取失败") }
             }
         }
         .onDisappear { task?.cancel() }
@@ -262,7 +262,7 @@ struct ScreenshotsView: View {
                 for item in items {
                     if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { images.append(image) }
                 }
-                if images.count == items.count { recognize(images) } else { error = "有图片读取失败" }
+                if images.count == items.count { recognize(images) } else { error = T("有图片读取失败") }
             }
         }
         .onDisappear { task?.cancel() }

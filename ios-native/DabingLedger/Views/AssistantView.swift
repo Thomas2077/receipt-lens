@@ -42,8 +42,8 @@ struct AssistantView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    bubble("喵～我是大饼，跟我说一声就能记账，比如「午饭花了 800」。也可以问我花了多少、预算还剩多少。"
-                           + (LLM.configured ? "" : "\n（还没配置模型 API Key，现在只能离线查账）"))
+                    bubble(T("喵～我是大饼，跟我说一声就能记账，比如「午饭花了 800」。也可以问我花了多少、预算还剩多少。")
+                           + (LLM.configured ? "" : "\n" + T("（还没配置模型 API Key，现在只能离线查账）")))
                     ForEach(messages) { m in
                         HStack(alignment: .top, spacing: 8) {
                             Spacer(minLength: 48)
@@ -238,7 +238,7 @@ struct AssistantView: View {
         }
     }
 
-    private func pill(_ title: String) -> some View {
+    private func pill(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.system(size: 13))
             .foregroundStyle(store.theme.text)
@@ -307,11 +307,11 @@ struct AssistantView: View {
                 } catch {
                     // 已经记下账了就不要换成离线回答。
                     if messages[index].records.isEmpty {
-                        messages[index].note = "\(error.localizedDescription)（下面是离线回答，离线时不能记账）"
+                        messages[index].note = T("\(error.localizedDescription)（下面是离线回答，离线时不能记账）")
                         messages[index].answer = assistant.offline(question)
                     } else {
                         messages[index].note = error.localizedDescription
-                        messages[index].answer = Answer(text: "记好了，在下面。")
+                        messages[index].answer = Answer(text: T("记好了，在下面。"))
                     }
                 }
             }

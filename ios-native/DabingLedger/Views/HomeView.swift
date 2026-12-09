@@ -42,7 +42,7 @@ struct HomeView: View {
                             Menu {
                                 ForEach(months, id: \.self) { m in Button(Fmt.yearMonth(m)) { month = m } }
                             } label: {
-                                Label("\(Fmt.yearMonth(month))\(isCurrent ? " · 本月" : "")", systemImage: "chevron.down")
+                                Label(isCurrent ? T("\(Fmt.yearMonth(month)) · 本月") : Fmt.yearMonth(month), systemImage: "chevron.down")
                                     .font(.caption).foregroundStyle(theme.secondary)
                             }
                         }
@@ -51,7 +51,7 @@ struct HomeView: View {
                 }
 
                 Card {
-                    Text(ledger.map { "\($0.name) · 总支出" } ?? "\(isCurrent ? "本月收支" : "\(Fmt.yearMonth(month))收支") · 支出")
+                    Text(ledger.map { T("\($0.name) · 总支出") } ?? (isCurrent ? T("本月收支 · 支出") : T("\(Fmt.yearMonth(month))收支 · 支出")))
                         .font(.caption).foregroundStyle(theme.secondary)
                     HStack {
                         Amount(value: total, size: 38)
@@ -135,7 +135,7 @@ struct HomeView: View {
                             Button("新建账本", systemImage: "plus") { editLedger = Ledger() }
                         } label: {
                             HStack(spacing: 4) {
-                                Text(ledger?.name ?? "个人账本").lineLimit(1)
+                                Text(ledger?.name ?? T("个人账本")).lineLimit(1)
                                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
                             }
                             .font(.caption.weight(.semibold))
@@ -234,20 +234,20 @@ struct HomeView: View {
         .sheet(isPresented: $editingBudget) { BudgetEditor() }
     }
 
-    private func stat(_ title: String, _ value: Int, _ color: Color) -> some View {
+    private func stat(_ title: LocalizedStringKey, _ value: Int, _ color: Color) -> some View {
         VStack(alignment: .leading) {
             Text(title).font(.caption).foregroundStyle(store.theme.secondary)
             Amount(value: value, size: 17, color: color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func header(_ title: String, _ link: String, _ action: @escaping () -> Void) -> some View {
+    private func header(_ title: LocalizedStringKey, _ link: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
             SectionTitle(title)
             Button(link, action: action).font(.subheadline)
         }
     }
-    private func empty(_ text: String) -> some View {
+    private func empty(_ text: LocalizedStringKey) -> some View {
         Text(text).font(.subheadline).foregroundStyle(store.theme.secondary)
     }
 }

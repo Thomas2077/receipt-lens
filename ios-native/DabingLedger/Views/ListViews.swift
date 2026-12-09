@@ -191,7 +191,7 @@ struct PricesView: View {
         let series = Stats.monthly(shown.history, anchor: shown.anchor)
         Card {
             Text(p.name).font(.headline)
-            Text("\(p.chineseName) · \(p.category) · \(shown.recent ? "近 6 个月" : "截至 \(Fmt.yearMonth(shown.anchor))") · 买了 \(shown.history.count) 次")
+            Text(T("\(p.chineseName) · \(p.category) · \(shown.recent ? T("近 6 个月") : T("截至 \(Fmt.yearMonth(shown.anchor))")) · 买了 \(shown.history.count) 次"))
                 .font(.caption).foregroundStyle(store.theme.secondary)
             if let change = Stats.priceChange(shown.history, anchor: shown.anchor), Int((change * 100).rounded()) != 0 {
                 Tag(text: "\(change > 0 ? "涨了" : "降了") \(abs(Int((change * 100).rounded())))%", good: change < 0)

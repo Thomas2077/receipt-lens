@@ -80,7 +80,7 @@ struct WidgetView: View {
         .foregroundStyle(.white)
     }
 
-    private func tile(_ icon: String, _ title: String, _ url: String, filled: Bool) -> some View {
+    private func tile(_ icon: String, _ title: LocalizedStringKey, _ url: String, filled: Bool) -> some View {
         Link(destination: URL(string: url)!) {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 24))

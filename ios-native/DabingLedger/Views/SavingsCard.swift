@@ -139,7 +139,7 @@ struct SavingsCard: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func figure(_ title: String, _ value: Int, note: String? = nil) -> some View {
+    private func figure(_ title: LocalizedStringKey, _ value: Int, note: LocalizedStringKey? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption).foregroundStyle(store.theme.secondary)
             Amount(value: value, size: 15)

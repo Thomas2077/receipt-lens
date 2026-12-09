@@ -28,8 +28,8 @@ struct LoadingCat: View {
                     }
                     .frame(width: 300, height: 340)
                     .accessibilityLabel("大饼在扑逗猫棒")
-                    Text(done ? (cyber ? "RECEIPT OK" : "抓到啦！识别成功")
-                              : "正在识别小票" + String(repeating: ".", count: 1 + Int(ms / 400) % 3))
+                    Text(done ? (cyber ? "RECEIPT OK" : T("抓到啦！识别成功"))
+                              : T("正在识别小票") + String(repeating: ".", count: 1 + Int(ms / 400) % 3))
                         .font(.system(size: 20, weight: .black))
                         .foregroundStyle(done ? (cyber ? theme.income : theme.accent) : theme.text)
                 }
