@@ -108,7 +108,7 @@ private struct ProviderForm: View {
                         .font(.subheadline)
                     Link("去 \(provider.name) 申请 Key ↗", destination: url)
                         .font(.subheadline.bold())
-                    Text("\(keyPage.note)\n费用由服务商收取，一张小票通常在几日元以内，具体看模型。")
+                    Text("\(keyPage.note)\n费用由服务商收取，用便宜的模型，一张小票通常不到 1 日元；大模型会贵一些。")
                         .font(.caption).foregroundStyle(theme.secondary)
                 }
             }
