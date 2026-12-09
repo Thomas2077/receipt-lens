@@ -95,7 +95,7 @@ struct SettingsView: View {
         }
         .keyboardDone()
         .themed(store.theme)
-        .navigationTitle(Self.tabs[tab].name)
+        .navigationTitle(LocalizedStringKey(Self.tabs[tab].name))
         .onAppear { budget = Money.input(store.monthlyBudget) }
         .alert("改用\(Money.name(newCurrency ?? ""))记账？", isPresented: presented($newCurrency), presenting: newCurrency) { code in
             Button("取消", role: .cancel) {}

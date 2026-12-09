@@ -503,6 +503,11 @@
     "其他" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Other" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "その他" } } } },
     "零食饮料" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Snacks & drinks" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "お菓子・飲料" } } } },
     "固定支出" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Recurring" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "固定支出" } } } },
+    "外观" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Appearance" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "外観" } } } },
+    "收支" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Money" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "収支" } } } },
+    "账本" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Ledgers" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "帳簿" } } } },
+    "数据" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Data" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "データ" } } } },
+    "工资" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Salary" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "給与" } } } },
     "首页" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "ホーム" } } } },
     "价格" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Prices" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "価格" } } } },
     "默认，不能删除" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Default; can’t be deleted" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "初期設定のため削除できません" } } } }

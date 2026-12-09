@@ -120,7 +120,7 @@ struct RootView: View {
                 } label: {
                     HStack(spacing: 14) {
                         Image(systemName: SettingsView.tabs[i].icon).font(.system(size: 20)).frame(width: 28)
-                        Text(SettingsView.tabs[i].name).font(.system(size: 17, weight: .semibold))
+                        Text(LocalizedStringKey(SettingsView.tabs[i].name)).font(.system(size: 17, weight: .semibold))
                         Spacer()
                     }
                     .frame(height: 50)
@@ -139,7 +139,7 @@ struct RootView: View {
                 } label: {
                     HStack(spacing: 14) {
                         Image(systemName: icon).font(.system(size: 18)).frame(width: 28)
-                        Text(title).font(.system(size: 15, weight: .semibold))
+                        Text(LocalizedStringKey(title)).font(.system(size: 15, weight: .semibold))
                         Spacer()
                     }
                     .frame(height: 44)
