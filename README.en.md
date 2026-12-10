@@ -4,7 +4,7 @@
 
 An iPhone expense tracker for people living in Japan. **Snap a supermarket receipt and it becomes an item-by-item record**, so you can see how much you spent each month, where it went and whether things are getting more expensive. Dabing is a tabby cat.
 
-- Japanese product names on receipts are translated into Chinese and sorted into categories such as groceries, snacks and household.
+- Product names follow the interface language (translated into English or Chinese; the Japanese interface keeps the receipt's wording) and are sorted into categories such as groceries, snacks and household.
 - Data stays on your phone. No account, no server.
 - Two looks you can switch at any time: **normal** and **cyber pixel**.
 - The interface is available in **Chinese, Japanese and English**. It follows the system language by default and can be changed in Settings.
