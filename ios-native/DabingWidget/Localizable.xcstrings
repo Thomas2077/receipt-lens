@@ -51,6 +51,12 @@
     },
     "大饼记账" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dabing Cat Ledger"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
