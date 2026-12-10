@@ -41,7 +41,7 @@ struct DetailsView: View {
     }
 
     private func hit(_ r: ReceiptData, _ i: ReceiptItem) -> Bool {
-        (tag == nil || i.category == tag) && (query.isEmpty || i.matches(query) || normalized(r.store).contains(normalized(query)))
+        (tag == nil || i.category == tag) && (query.isEmpty || i.matches(query) || normalized(catName(i.category)).contains(normalized(query)) || normalized(r.store).contains(normalized(query)))
     }
 
     var body: some View {
@@ -135,7 +135,7 @@ struct PricesView: View {
     var body: some View {
         let all = Stats.products(store.receipts)
         let k = normalized(query)
-        let results = k.isEmpty ? [] : all.filter { normalized("\($0.name)|\($0.chineseName)|\($0.category)|\(groupOf($0.category))").contains(k) }
+        let results = k.isEmpty ? [] : all.filter { normalized("\($0.name)|\($0.chineseName)|\($0.category)|\(groupOf($0.category))|\(catName($0.category))|\(catName(groupOf($0.category)))").contains(k) }
         // 默认展示价格变化最大的常买商品。
         let featured = all.filter { Stats.recent($0.history).count >= 3 }
             .max { abs(Stats.priceChange(Stats.recent($0.history)) ?? 0) < abs(Stats.priceChange(Stats.recent($1.history)) ?? 0) }
@@ -176,7 +176,7 @@ struct PricesView: View {
                     }
                     VStack(alignment: .leading) {
                         Text(p.name).lineLimit(1)
-                        Text("\(p.chineseName) · \(p.category) · \(p.history.count) 次").font(.caption).foregroundStyle(store.theme.secondary)
+                        Text("\(p.chineseName) · \(catName(p.category)) · \(p.history.count) 次").font(.caption).foregroundStyle(store.theme.secondary)
                     }
                     Spacer()
                     Amount(value: p.history.last?.price ?? 0)
@@ -191,10 +191,11 @@ struct PricesView: View {
         let series = Stats.monthly(shown.history, anchor: shown.anchor)
         Card {
             Text(p.name).font(.headline)
-            Text(T("\(p.chineseName) · \(p.category) · \(shown.recent ? T("近 6 个月") : T("截至 \(Fmt.yearMonth(shown.anchor))")) · 买了 \(shown.history.count) 次"))
+            Text(T("\(p.chineseName) · \(catName(p.category)) · \(shown.recent ? T("近 6 个月") : T("截至 \(Fmt.yearMonth(shown.anchor))")) · 买了 \(shown.history.count) 次"))
                 .font(.caption).foregroundStyle(store.theme.secondary)
             if let change = Stats.priceChange(shown.history, anchor: shown.anchor), Int((change * 100).rounded()) != 0 {
-                Tag(text: "\(change > 0 ? "涨了" : "降了") \(abs(Int((change * 100).rounded())))%", good: change < 0)
+                let percent = abs(Int((change * 100).rounded()))
+                Tag(text: change > 0 ? "涨了 \(percent)%" : "降了 \(percent)%", good: change < 0)
             }
             HStack(alignment: .firstTextBaseline) {
                 Amount(value: shown.history.last?.price ?? 0, size: 30)

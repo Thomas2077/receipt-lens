@@ -174,7 +174,7 @@ struct ConfirmView: View {
             .padding(.vertical, 12)
         }
         .background(theme.background.ignoresSafeArea())
-        .navigationTitle(draft.isEdit ? "修改小票" : "确认识别结果")
+        .navigationTitle(draft.isEdit ? T("修改小票") : T("确认识别结果"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {

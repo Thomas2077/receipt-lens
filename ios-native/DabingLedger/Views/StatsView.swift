@@ -258,7 +258,7 @@ struct StatsView: View {
         }
     }
 
-    private func reportRow(_ title: String, _ now: Int, _ before: Int, upIsBad: Bool) -> some View {
+    private func reportRow(_ title: LocalizedStringKey, _ now: Int, _ before: Int, upIsBad: Bool) -> some View {
         GridRow {
             Text(title).font(.subheadline)
             Amount(value: now, size: 15)
