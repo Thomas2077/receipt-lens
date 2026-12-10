@@ -1,6 +1,12 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "日均 %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Daily average %@" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "1日平均 %@" } } } },
+    "预计本月 %@" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Projected %@" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "今月の見込み %@" } } } },
+    "常去店铺" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Frequent stores" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "よく行くお店" } } } },
+    "%lld 次" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Visits: %lld"} }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "%lld 回" } } } },
+    "上一年" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Last year" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "前年" } } } },
+    "%@年" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "%@" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@年" } } } },
     "跳过" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Skip" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "スキップ" } } } },
     "下一步" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Next" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "次へ" } } } },
     "开始记账" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Get started" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "はじめる" } } } },

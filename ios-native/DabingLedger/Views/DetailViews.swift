@@ -147,7 +147,8 @@ struct CalendarGrid: View {
 
         VStack(spacing: 14) {
                 LazyVGrid(columns: columns, spacing: 4) {
-                    ForEach(weekdays, id: \.self) { Text($0).font(.caption).foregroundStyle(theme.secondary) }
+                    // 英语缩写有重复（两个 S、两个 T），不能用文字当 id；负数避开下面日期格的 id。
+                    ForEach(-7..<0, id: \.self) { Text(weekdays[$0 + 7]).font(.caption).foregroundStyle(theme.secondary) }
                     ForEach(0..<(first + count), id: \.self) { index in
                         if index < first {
                             Color.clear.frame(height: 58)

@@ -56,7 +56,7 @@ private struct PieLabels: View {
                 }
                 .stroke(theme.color(m.id), lineWidth: 1)
                 VStack(alignment: m.right ? .leading : .trailing, spacing: 0) {
-                    Text(m.id)
+                    Text(verbatim: catName(m.id))
                     Text(m.share < 0.01 ? "<1%" : "\(Int((m.share * 100).rounded()))%").foregroundStyle(theme.secondary)
                 }
                 .font(.caption2)
@@ -91,7 +91,7 @@ struct StatsView: View {
                 if tab == 0 {
                     monthly
                 } else {
-                    MonthStepper(label: "\(year)年") { year = min(Date().yearNumber, year + $0) }
+                    MonthStepper(label: T("\(String(year))年")) { year = min(Date().yearNumber, year + $0) }
                     if tab == 1 { trend } else { yearly }
                 }
             }
@@ -137,6 +137,18 @@ struct StatsView: View {
                 reportRow("结余", income - total, prevIncome - prevTotal, upIsBad: false)
             }
             .frame(maxWidth: .infinity)
+            // 本月按已经过的天数算，过去的月份按整月算。
+            if total > 0 {
+                let days = Calendar.current.range(of: .day, in: .month, for: month)?.count ?? 30
+                let daily = total / max(1, samePeriod ? Date().dayNumber : days)
+                Divider()
+                HStack {
+                    Text("日均 \(Money.format(daily))")
+                    Spacer()
+                    if samePeriod { Text("预计本月 \(Money.format(daily * days))") }
+                }
+                .font(.caption).foregroundStyle(store.theme.secondary)
+            }
         }
         SectionTitle("日历")
         CalendarGrid(month: month, path: $path)
@@ -162,7 +174,7 @@ struct StatsView: View {
             }
             .chartBackground { _ in
                 VStack {
-                    Text(active.map { "\($0.group) · \(Int(($0.share * 100).rounded()))%" } ?? "总支出").font(.caption)
+                    Text(active.map { "\(catName($0.group)) · \(Int(($0.share * 100).rounded()))%" } ?? T("总支出")).font(.caption)
                     Amount(value: active?.value ?? total, size: 22)
                 }
             }
@@ -175,10 +187,10 @@ struct StatsView: View {
                 Text("分类对比：本月和\(prevTitle)").font(.caption)
                 Chart {
                     ForEach(rows) { row in
-                        BarMark(x: .value("分类", row.group), y: .value("金额", Money.major(row.prev)))
+                        BarMark(x: .value("分类", catName(row.group)), y: .value("金额", Money.major(row.prev)))
                             .foregroundStyle(by: .value("月份", prevTitle))
                             .position(by: .value("月份", prevTitle))
-                        BarMark(x: .value("分类", row.group), y: .value("金额", Money.major(row.value)))
+                        BarMark(x: .value("分类", catName(row.group)),y: .value("金额", Money.major(row.value)))
                             .foregroundStyle(by: .value("月份", thisTitle))
                             .position(by: .value("月份", thisTitle))
                     }
@@ -190,7 +202,8 @@ struct StatsView: View {
         rowList(rows, previous: prevTitle) { group = group == $0 ? nil : $0 }
         if let group {
             let items = current.flatMap { r in r.items.filter { groupOf($0.category) == group }.map { (r, $0) } }
-            SectionTitle("\(group)明细（\(items.count) 件）")
+                .sorted { $0.1.price > $1.1.price }
+            SectionTitle("\(catName(group))明细（\(items.count) 件）")
             Card {
                 ForEach(items, id: \.1.id) { r, item in
                     Button { path.append(.receipt(r.id)) } label: {
@@ -204,6 +217,22 @@ struct StatsView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                }
+            }
+        }
+        let shops = Stats.storeVisits(current.filter { !$0.store.isEmpty })
+            .sorted { ($0.visits, $0.total) > ($1.visits, $1.total) }
+            .prefix(5)
+        if !shops.isEmpty {
+            SectionTitle("常去店铺")
+            Card {
+                ForEach(shops, id: \.store) { shop in
+                    HStack {
+                        Text(verbatim: shop.store).lineLimit(1)
+                        Text("\(shop.visits) 次").font(.caption).foregroundStyle(store.theme.secondary)
+                        Spacer()
+                        Amount(value: shop.total, size: 14)
+                    }
                 }
             }
         }
@@ -277,7 +306,7 @@ struct StatsView: View {
         }
     }
 
-    @ViewBuilder private func rowList(_ rows: [GroupRow], previous: String = "上一年", tap: @escaping (String) -> Void) -> some View {
+    @ViewBuilder private func rowList(_ rows: [GroupRow], previous: String = T("上一年"), tap: @escaping (String) -> Void) -> some View {
         if rows.isEmpty {
             Text("还没有支出").foregroundStyle(store.theme.secondary)
         } else {
@@ -286,7 +315,7 @@ struct StatsView: View {
                     Button { tap(row.group) } label: {
                         HStack {
                             Circle().fill(store.theme.color(row.group)).frame(width: 10, height: 10)
-                            Text(row.group)
+                            Text(verbatim: catName(row.group))
                             Text("\(Int((row.share * 100).rounded()))%").font(.caption).foregroundStyle(store.theme.secondary)
                             Spacer()
                             VStack(alignment: .trailing) {
