@@ -543,6 +543,8 @@
     "工资" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Salary" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "給与" } } } },
     "首页" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "ホーム" } } } },
     "价格" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Prices" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "価格" } } } },
+    "账本暂时打不开" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Couldn’t open the ledger" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "家計簿を開けませんでした" } } } },
+    "可能是手机存储空间不足。为保护已有账目，App 没有新建空账本；原有的自动备份仍在「文件」App →「大饼记账」→「自动备份」里。清理空间后点重试。" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Storage on your phone may be full. To protect existing records, a blank ledger was not created; your automatic backups are still in Files → Dabing Cat Ledger → 自动备份. Free up some space and tap Retry." } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "端末の空き容量が不足している可能性があります。既存の記録を守るため空の家計簿は作成していません。自動バックアップは「ファイル」→「ねこの大餅家計簿」→「自动备份」に残っています。空き容量を確保してから再試行してください。" } } } },
     "默认，不能删除" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Default; can’t be deleted" } }, "ja" : { "stringUnit" : { "state" : "translated", "value" : "初期設定のため削除できません" } } } }
   },
   "version" : "1.0"

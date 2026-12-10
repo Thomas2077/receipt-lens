@@ -47,7 +47,7 @@ An iPhone expense tracker for people living in Japan. **Snap a supermarket recei
 - **Widgets and shortcuts**: Home and Lock Screen widgets, Siri, and Back Tap to record from a screenshot.
 
 **Data**
-- **Backup and restore**: export JSON (optionally with photos). An automatic backup is made on the first launch each day and the last 7 are kept. Categories and icons you added are not included.
+- **Backup and restore**: export JSON (optionally with photos). An automatic backup is made on the first launch each day and the last 7 are kept.
 - **CSV export**: opens in Excel or Numbers.
 - **Duplicate receipts**: likely duplicates are flagged and can be merged and undone.
 

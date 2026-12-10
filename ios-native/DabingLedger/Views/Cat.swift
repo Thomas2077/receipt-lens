@@ -262,7 +262,6 @@ struct CatAvatar: View {
     }
 
     private static func normalCat(_ g: GraphicsContext) {
-        let line = Color(hex: 0x3B2F25), fur = Color(hex: 0xB08D63), pink = Color(hex: 0xE7B3A3)
         g.draw(Path(CGRect(x: 0, y: 0, width: 200, height: 200)), fill: Color(hex: 0x6B4226))
         g.draw(oval(100, 108, 86), fill: Color(hex: 0x8A5A34))
         normalHead(g)
@@ -295,7 +294,7 @@ struct CatAvatar: View {
 
     private static func cyberCat(_ g: GraphicsContext) {
         let cyan = Color(hex: 0x22E6F2), magenta = Color(hex: 0xFF3DA8), lime = Color(hex: 0xC6FF3D)
-        let night = Color(hex: 0x0B0A1F), fur = Color(hex: 0x231B3F)
+        let night = Color(hex: 0x0B0A1F)
         g.draw(Path(CGRect(x: 0, y: 0, width: 200, height: 200)), fill: night)
         g.draw(svg("M0 40 H200 M0 80 H200 M0 120 H200 M0 160 H200 M40 0 V200 M80 0 V200 M120 0 V200 M160 0 V200"), stroke: Color(hex: 0x1D1A44))
         g.stroke(oval(100, 108, 84), with: .color(magenta.opacity(0.7)), style: StrokeStyle(lineWidth: 1.5, dash: [4, 6]))

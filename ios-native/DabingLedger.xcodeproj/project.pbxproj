@@ -7,8 +7,64 @@
 	objects = {
 		A10000000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DabingLedger.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = DabingLedger; sourceTree = "<group>"; };
-		A10000000000000000000003 = {isa = PBXGroup; children = (A10000000000000000000002, A20000000000000000000002, A10000000000000000000004, ); sourceTree = "<group>"; };
-		A10000000000000000000004 = {isa = PBXGroup; children = (A10000000000000000000001, A20000000000000000000001, ); name = Products; sourceTree = "<group>"; };
+		A10000000000000000000003 = {isa = PBXGroup; children = (A10000000000000000000002, A20000000000000000000002, A30000000000000000000002, A10000000000000000000004, ); sourceTree = "<group>"; };
+		A10000000000000000000004 = {isa = PBXGroup; children = (A10000000000000000000001, A20000000000000000000001, A30000000000000000000001, ); name = Products; sourceTree = "<group>"; };
+		A30000000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DabingLedgerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A30000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = DabingLedgerTests; sourceTree = "<group>"; };
+		A30000000000000000000003 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A30000000000000000000004 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A30000000000000000000005 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A30000000000000000000006 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A30000000000000000000009;
+			buildPhases = (A30000000000000000000003, A30000000000000000000004, A30000000000000000000005, );
+			buildRules = ();
+			dependencies = (A30000000000000000000008, );
+			fileSystemSynchronizedGroups = (A30000000000000000000002, );
+			name = DabingLedgerTests;
+			productName = DabingLedgerTests;
+			productReference = A30000000000000000000001;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A30000000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = A10000000000000000000009; proxyType = 1; remoteGlobalIDString = A10000000000000000000008; remoteInfo = DabingLedger; };
+		A30000000000000000000008 = {isa = PBXTargetDependency; target = A10000000000000000000008; targetProxy = A30000000000000000000007; };
+		A30000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (A3000000000000000000000A, A3000000000000000000000B, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A3000000000000000000000A = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 5;
+				DEVELOPMENT_TEAM = SZCK37K8G3;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.receiptlens.app.cc34ce.native.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DabingLedger.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DabingLedger";
+			};
+			name = Debug;
+		};
+		A3000000000000000000000B = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 5;
+				DEVELOPMENT_TEAM = SZCK37K8G3;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.receiptlens.app.cc34ce.native.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/DabingLedger.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/DabingLedger";
+			};
+			name = Release;
+		};
 		A20000000000000000000001 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DabingWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = DabingWidget; sourceTree = "<group>"; };
 		A20000000000000000000003 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
@@ -33,14 +89,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = SZCK37K8G3;
 				GENERATE_INFOPLIST_FILE = YES;
 				CODE_SIGN_ENTITLEMENTS = DabingWidget.entitlements;
 				INFOPLIST_FILE = "DabingWidget-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "大饼记账";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.receiptlens.app.cc34ce.native.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -54,14 +110,14 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = SZCK37K8G3;
 				GENERATE_INFOPLIST_FILE = YES;
 				CODE_SIGN_ENTITLEMENTS = DabingWidget.entitlements;
 				INFOPLIST_FILE = "DabingWidget-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "大饼记账";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.receiptlens.app.cc34ce.native.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -90,7 +146,7 @@
 		};
 		A10000000000000000000009 = {
 			isa = PBXProject;
-			attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; };
+			attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2700; LastUpgradeCheck = 2700; TargetAttributes = {A30000000000000000000006 = {TestTargetID = A10000000000000000000008; }; }; };
 			buildConfigurationList = A1000000000000000000000A;
 			developmentRegion = "zh-Hans";
 			hasScannedForEncodings = 0;
@@ -100,7 +156,7 @@
 			productRefGroup = A10000000000000000000004;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (A10000000000000000000008, A20000000000000000000006, );
+			targets = (A10000000000000000000008, A20000000000000000000006, A30000000000000000000006, );
 		};
 		A1000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000C, A1000000000000000000000D, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A1000000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (A1000000000000000000000E, A1000000000000000000000F, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
@@ -136,7 +192,7 @@
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconCyber;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = SZCK37K8G3;
 				GENERATE_INFOPLIST_FILE = YES;
 				CODE_SIGN_ENTITLEMENTS = DabingLedger.entitlements;
@@ -147,7 +203,7 @@
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "把你说的话转成文字来记账";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.receiptlens.app.cc34ce.native;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -162,7 +218,7 @@
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconCyber;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = SZCK37K8G3;
 				GENERATE_INFOPLIST_FILE = YES;
 				CODE_SIGN_ENTITLEMENTS = DabingLedger.entitlements;
@@ -173,7 +229,7 @@
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "把你说的话转成文字来记账";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.receiptlens.app.cc34ce.native;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

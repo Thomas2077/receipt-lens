@@ -46,7 +46,7 @@ enum Images {
         let included = Set(ledgers.filter(\.includedInPersonal).map(\.id))
         return allReceipts.filter { $0.ledger == nil || included.contains($0.ledger!) }
     }
-    /// 除了个人账本以外的账本，和正在看的那本（空是个人账本）。不在备份的设置里。
+    /// 除了个人账本以外的账本，和正在看的那本（空是个人账本）。
     var ledgers: [Ledger] {
         didSet {
             Store.saveLedgers(ledgers)
@@ -69,15 +69,15 @@ enum Images {
     var monthlyIncome: Int {
         didSet { defaults.set(monthlyIncome, forKey: "monthlyIncome") }
     }
-    /// 固定支出规则（房租、话费等），到日子自动记账。不在备份里。
+    /// 固定收支规则（房租、话费、工资等），到日子自动记账。
     var recurring: [RecurringRule] {
         didSet { Store.saveRecurring(recurring) }
     }
-    /// 每个大类的月预算（记账货币的最小单位），没设的大类不限。不在备份里。
+    /// 每个大类的月预算（记账货币的最小单位），没设的大类不限。
     var categoryBudgets: [String: Int] {
         didSet { defaults.set(try? JSONEncoder().encode(categoryBudgets), forKey: "categoryBudgets") }
     }
-    /// 账户和余额。不在备份里。
+    /// 账户和余额。
     var accounts: [Account] {
         didSet { Store.saveAccounts(accounts) }
     }
@@ -118,7 +118,7 @@ enum Images {
         // 「食材」改名叫「食品」，以前设的预算跟过来。
         if let old = categoryBudgets.removeValue(forKey: "食材") { categoryBudgets["食品"] = old }
         defaults.set(code, forKey: "currency")
-        reload()
+        loadAll()
         postRecurring()
     }
 
@@ -132,31 +132,103 @@ enum Images {
         (try? context.fetch(FetchDescriptor<T>())) ?? []
     }
 
-    private func reload() {
+    private func receiptRecord(_ id: String) -> ReceiptRecord? {
+        var d = FetchDescriptor<ReceiptRecord>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return (try? context.fetch(d))?.first
+    }
+
+    private func incomeRecord(_ id: String) -> IncomeRecord? {
+        var d = FetchDescriptor<IncomeRecord>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return (try? context.fetch(d))?.first
+    }
+
+    /// 启动时（或写库失败兜底时）全量加载一次；日常增删改只做内存增量同步，避免反复全表解码 JSON。
+    private func loadAll() {
         allReceipts = records(ReceiptRecord.self).compactMap(\.value).sorted { $0.date > $1.date }
         incomes = records(IncomeRecord.self).map(\.value).sorted { $0.date > $1.date }
         ignored = Set(records(IgnoredPair.self).map(\.key))
         publishToday()
     }
 
+    private func cacheReceipt(_ r: ReceiptData) {
+        if let idx = allReceipts.firstIndex(where: { $0.id == r.id }) {
+            let sameDate = allReceipts[idx].date == r.date
+            allReceipts[idx] = r
+            if !sameDate { allReceipts.sort { $0.date > $1.date } }
+        } else {
+            let insertAt = allReceipts.firstIndex { $0.date < r.date } ?? allReceipts.endIndex
+            allReceipts.insert(r, at: insertAt)
+        }
+    }
+
+    private func cacheIncome(_ i: IncomeData) {
+        if let idx = incomes.firstIndex(where: { $0.id == i.id }) {
+            let sameDate = incomes[idx].date == i.date
+            incomes[idx] = i
+            if !sameDate { incomes.sort { $0.date > $1.date } }
+        } else {
+            let insertAt = incomes.firstIndex { $0.date < i.date } ?? incomes.endIndex
+            incomes.insert(i, at: insertAt)
+        }
+    }
+
     private func commit() {
         do { try context.save() } catch {
-            // 保存失败就再试一次，不要悄悄丢掉。
-            try? context.save()
+            // 保存失败就再试一次；若仍失败则从数据库读回真实状态，保证内存与磁盘一致。
+            if (try? context.save()) == nil {
+                loadAll()
+                return
+            }
         }
-        reload()
+        publishToday()
     }
 
     private func put(_ r: ReceiptData) {
-        if let old = records(ReceiptRecord.self).first(where: { $0.id == r.id }) { old.update(r) }
+        if let old = receiptRecord(r.id) { old.update(r) }
         else { context.insert(ReceiptRecord(r)) }
+        cacheReceipt(r)
     }
+
+    private func putAll(_ list: [ReceiptData]) {
+        guard !list.isEmpty else { return }
+        let existing = Dictionary(uniqueKeysWithValues: records(ReceiptRecord.self).map { ($0.id, $0) })
+        var byID = Dictionary(uniqueKeysWithValues: allReceipts.map { ($0.id, $0) })
+        for r in list {
+            if let old = existing[r.id] { old.update(r) }
+            else { context.insert(ReceiptRecord(r)) }
+            byID[r.id] = r
+        }
+        allReceipts = byID.values.sorted { $0.date > $1.date }
+    }
+
     private func put(_ i: IncomeData) {
-        if let old = records(IncomeRecord.self).first(where: { $0.id == i.id }) { old.update(i) }
+        if let old = incomeRecord(i.id) { old.update(i) }
         else { context.insert(IncomeRecord(i)) }
+        cacheIncome(i)
     }
+
+    private func putAll(_ list: [IncomeData]) {
+        guard !list.isEmpty else { return }
+        let existing = Dictionary(uniqueKeysWithValues: records(IncomeRecord.self).map { ($0.id, $0) })
+        var byID = Dictionary(uniqueKeysWithValues: incomes.map { ($0.id, $0) })
+        for i in list {
+            if let old = existing[i.id] { old.update(i) }
+            else { context.insert(IncomeRecord(i)) }
+            byID[i.id] = i
+        }
+        incomes = byID.values.sorted { $0.date > $1.date }
+    }
+
     private func remove(_ ids: Set<String>) {
-        records(ReceiptRecord.self).filter { ids.contains($0.id) }.forEach { context.delete($0) }
+        guard !ids.isEmpty else { return }
+        if ids.count == 1, let id = ids.first {
+            if let rec = receiptRecord(id) { context.delete(rec) }
+        } else {
+            records(ReceiptRecord.self).filter { ids.contains($0.id) }.forEach { context.delete($0) }
+        }
+        allReceipts.removeAll { ids.contains($0.id) }
     }
 
     // MARK: - 小票
@@ -187,9 +259,10 @@ enum Images {
         put(r)
         insertIgnored(notDuplicateOf.isEmpty ? [] : Duplicates.pairs([r.id] + notDuplicateOf))
         commit()
-        // 就算这张小票以前被删除过，点保存也要真的存进去：没存上就再写一次。
-        if !allReceipts.contains(where: { $0.id == r.id }) {
-            put(r)
+        // 就算这张小票以前被删除过，点保存也要真的存进去：数据库里没查到就再补插一次。
+        if receiptRecord(r.id) == nil {
+            context.insert(ReceiptRecord(r))
+            cacheReceipt(r)
             commit()
         }
         return r
@@ -197,10 +270,12 @@ enum Images {
 
     /// 分类改名或删除（删除时 new 传「其他」）：用到它的商品、固定收支和分类预算一起改。
     func moveCategory(_ old: String, to new: String) {
+        var updated: [ReceiptData] = []
         for var r in allReceipts where r.items.contains(where: { $0.category == old }) {
             for i in r.items.indices where r.items[i].category == old { r.items[i].category = new }
-            put(r)
+            updated.append(r)
         }
+        putAll(updated)
         recurring = recurring.map { rule in
             var next = rule
             if !rule.isIncome && rule.category == old { next.category = new }
@@ -240,13 +315,16 @@ enum Images {
         let used = Set(restored.flatMap(\.imageRefs))
         if let image = current.imageUri, !used.contains(image) { Images.delete(image) }
         if !restored.contains(where: { $0.id == id }) { remove([id]) }
-        restored.forEach { put($0) }
+        putAll(restored)
         insertIgnored(Duplicates.pairs(restored.map(\.id)))
         commit()
     }
 
     private func insertIgnored(_ keys: [String]) {
-        for k in Set(keys) where !ignored.contains(k) { context.insert(IgnoredPair(key: k)) }
+        for k in Set(keys) where !ignored.contains(k) {
+            context.insert(IgnoredPair(key: k))
+            ignored.insert(k)
+        }
     }
     func ignoreDuplicates(_ ids: [String]) {
         insertIgnored(Duplicates.pairs(ids))
@@ -260,7 +338,8 @@ enum Images {
         commit()
     }
     func deleteIncome(_ id: String) {
-        records(IncomeRecord.self).filter { $0.id == id }.forEach { context.delete($0) }
+        if let rec = incomeRecord(id) { context.delete(rec) }
+        incomes.removeAll { $0.id == id }
         commit()
     }
 
@@ -286,8 +365,8 @@ enum Images {
         var newIncomes: [IncomeData] = []
         for i in incomes { newIncomes.append(try await Convert.income(i, from: from, to: to) { try await lookup($0, $1, $2) }) }
         let budget = max(1, (Money.major(monthlyBudget, from) * budgetRate).rounded())
-        newReceipts.forEach { put($0) }
-        newIncomes.forEach { put($0) }
+        putAll(newReceipts)
+        putAll(newIncomes)
         let salary = Money.major(monthlyIncome, from) * budgetRate
         currency = to
         monthlyIncome = Money.minor(salary.rounded(), to)
@@ -317,6 +396,9 @@ enum Images {
         records(ReceiptRecord.self).forEach { context.delete($0) }
         records(IncomeRecord.self).forEach { context.delete($0) }
         records(IgnoredPair.self).forEach { context.delete($0) }
+        allReceipts = []
+        incomes = []
+        ignored = []
     }
 
     func clearAll() {
@@ -327,11 +409,11 @@ enum Images {
         recurring = []
         categoryBudgets = [:]
         accounts = []
+        fxRates = [:]
+        CustomCategories.reset()
         let device = Money.device
-        if device != currency {
-            currency = device
-            monthlyBudget = Money.minor(Double(Money.info(device).budget), device)
-        }
+        currency = device
+        monthlyBudget = Money.minor(Double(Money.info(device).budget), device)
         commit()
     }
 
@@ -346,9 +428,11 @@ enum Images {
         }
         let file = BackupFile(
             app: "receipt-lens", schemaVersion: 1, exportedAt: Date(), receipts: allReceipts, incomes: incomes,
-            settings: .init(monthlyBudget: monthlyBudget, accent: "green", currency: currency),
+            settings: .init(monthlyBudget: monthlyBudget, monthlyIncome: monthlyIncome > 0 ? monthlyIncome : nil, accent: "green", currency: currency),
             ignoredDuplicates: Array(ignored), images: images, ledgers: ledgers,
-            recurring: recurring, categoryBudgets: categoryBudgets, accounts: accounts)
+            recurring: recurring, categoryBudgets: categoryBudgets, accounts: accounts,
+            customCategories: CustomCategories.all, categoryIcons: CustomCategories.icons,
+            hiddenCategories: CustomCategories.hidden.sorted())
         let url = URL.temporaryDirectory.appending(path: "backup_\(Date().formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)_\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased))\(minute: .twoDigits)", locale: .init(identifier: "en_US_POSIX"), timeZone: .current, calendar: .current)))\(includeImages ? "_images" : "").json")
         try BackupFile.encoder.encode(file).write(to: url)
         return url
@@ -363,11 +447,18 @@ enum Images {
         for (ref, base64) in file.images ?? [:] {
             if let data = Data(base64Encoded: base64) { try? data.write(to: Images.url(ref)) }
         }
-        if replace { wipe(); try context.save(); reload() }
+        if replace { wipe(); try context.save() }
         if replace || !hasData {
             currency = incoming
             if replace, let budget = file.settings?.monthlyBudget { monthlyBudget = max(1, budget) }
         }
+        if replace {
+            monthlyIncome = max(0, file.settings?.monthlyIncome ?? 0)
+        } else if monthlyIncome == 0, let inc = file.settings?.monthlyIncome, inc > 0 {
+            monthlyIncome = inc
+        }
+        CustomCategories.restore(categories: file.customCategories, icons: file.categoryIcons,
+                                 hidden: file.hiddenCategories, replace: replace || !hasData)
         // 固定收支、账户、分类预算：覆盖时整个换掉，合并时只补现在没有的。
         if replace {
             recurring = file.recurring ?? []
@@ -384,12 +475,15 @@ enum Images {
         let haveReceipts = Set(allReceipts.map(\.id)), haveIncomes = Set(incomes.map(\.id))
         let newReceipts = file.receipts.filter { !haveReceipts.contains($0.id) }
         let newIncomes = (file.incomes ?? []).filter { !haveIncomes.contains($0.id) && $0.amount > 0 }
+        var prepared: [ReceiptData] = []
         for var r in newReceipts {
             if let l = r.ledger, !ledgers.contains(where: { $0.id == l }) { r.ledger = nil }
             r.imageUri = r.imageUri.flatMap { Images.load($0) == nil ? nil : ($0 as NSString).lastPathComponent }
-            put(r)
+            for item in r.items where item.category != "其他" { _ = CustomCategories.add(item.category) }
+            prepared.append(r)
         }
-        newIncomes.forEach { put($0) }
+        putAll(prepared)
+        putAll(newIncomes)
         insertIgnored(file.ignoredDuplicates ?? [])
         commit()
         return (newReceipts.count, newIncomes.count)
@@ -399,6 +493,7 @@ enum Images {
 struct BackupFile: Codable {
     struct Settings: Codable {
         var monthlyBudget: Int
+        var monthlyIncome: Int?
         var accent: String?
         var currency: String?
     }
@@ -414,6 +509,9 @@ struct BackupFile: Codable {
     var recurring: [RecurringRule]?
     var categoryBudgets: [String: Int]?
     var accounts: [Account]?
+    var customCategories: [String]?
+    var categoryIcons: [String: String]?
+    var hiddenCategories: [String]?
 
     /// 旧版的日期是带毫秒的 ISO 字符串。
     static var encoder: JSONEncoder {

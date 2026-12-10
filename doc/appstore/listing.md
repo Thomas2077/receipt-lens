@@ -39,6 +39,11 @@ Snap a receipt, even a Japanese one, and every item is read, translated into Eng
 · Two looks: normal and cyber pixel
 Note: receipt scanning and AI chat require your own AI service API key (billed by the provider). Manual entry works without one.
 
+## 1.1.2 更新内容
+- 中文：备份与恢复现已包含自定义分类、图标和固定月收入；优化账本读写速度与数据库异常保护。
+- 日本語：バックアップと復元に、追加したカテゴリ・アイコン・固定月収が含まれるようになりました。読み書きの高速化とデータベース保護の改善も行っています。
+- English: Backups now include custom categories, icons and monthly income, with faster ledger saving and safer database recovery.
+
 ## 1.1.1 更新内容
 - 中文：新增首次使用引导；统计页增加日均、预计支出和常去店铺；明细和统计页更好用；修复若干语言显示问题。
 - 日本語：はじめての方向けのガイドを追加しました。統計に1日平均・今月の見込み・よく行くお店を追加し、明細と統計の画面を使いやすくしました。表示言語の不具合も修正しています。

@@ -232,8 +232,9 @@ struct ScreenshotsView: View {
         .keyboardDone()
         .safeAreaInset(edge: .bottom) {
             if !busy {
+                let bg = store.theme.background
                 PhotosPicker(selection: $picked, maxSelectionCount: Self.maxShots, selectionBehavior: .ordered, matching: .images) {
-                    Label("上传截图", systemImage: "photo").frame(maxWidth: .infinity).foregroundStyle(store.theme.background)
+                    Label("上传截图", systemImage: "photo").frame(maxWidth: .infinity).foregroundStyle(bg)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)

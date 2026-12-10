@@ -51,6 +51,40 @@ enum CustomCategories {
         }
         return n
     }
+
+    static func reset() {
+        UserDefaults.standard.removeObject(forKey: key)
+        UserDefaults.standard.removeObject(forKey: hiddenKey)
+        UserDefaults.standard.removeObject(forKey: iconKey)
+    }
+
+    static func restore(categories incoming: [String]?, icons incomingIcons: [String: String]?, hidden incomingHidden: [String]?, replace: Bool) {
+        var cleaned: [String] = []
+        for raw in incoming ?? [] {
+            let n = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(8))
+            if !n.isEmpty && !builtinCategories.contains(n) && !builtinGroups.contains(n) && !cleaned.contains(n) {
+                cleaned.append(n)
+            }
+        }
+        let validHidden = Set((incomingHidden ?? []).filter { builtinCategories.contains($0) && $0 != "其他" && $0 != "税" })
+        if replace {
+            UserDefaults.standard.set(cleaned, forKey: key)
+            let validSet = Set(cleaned)
+            let filteredIcons = (incomingIcons ?? [:]).filter { validSet.contains($0.key) && !$0.value.isEmpty }
+            UserDefaults.standard.set(filteredIcons, forKey: iconKey)
+            hidden = validHidden
+        } else {
+            var merged = all
+            for c in cleaned where !merged.contains(c) { merged.append(c) }
+            UserDefaults.standard.set(merged, forKey: key)
+            let validSet = Set(merged)
+            var nextIcons = icons
+            for (k, v) in incomingIcons ?? [:] where validSet.contains(k) && !v.isEmpty && nextIcons[k] == nil {
+                nextIcons[k] = v
+            }
+            UserDefaults.standard.set(nextIcons, forKey: iconKey)
+        }
+    }
 }
 
 var allCategories: [String] { builtinCategories + CustomCategories.all }

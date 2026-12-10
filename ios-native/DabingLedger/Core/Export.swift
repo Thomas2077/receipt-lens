@@ -32,8 +32,8 @@ extension Store {
     /// 每天第一次打开时自动备份一份到「文件」App 里的「大饼记账」文件夹，只留最近 7 份。
     func autoBackup() {
         let key = "lastAutoBackup"
-        // 备份内容变丰富后（加了账户、固定收支、预算），当天已经备份过的也再备一次。
-        let today = Fmt.day(Date()) + "_2"
+        // 备份内容变丰富后（加了账户、固定收支、预算、自定义分类和固定月收入），当天已经备份过的也再备一次。
+        let today = Fmt.day(Date()) + "_3"
         guard UserDefaults.standard.string(forKey: key) != today, !receipts.isEmpty || !incomes.isEmpty else { return }
         let folder = URL.documentsDirectory.appending(path: "自动备份")
         do {
