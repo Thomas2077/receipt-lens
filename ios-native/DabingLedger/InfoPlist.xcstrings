@@ -1,6 +1,10 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "CFBundleDisplayName" : { "localizations" : {
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "大饼记账" } },
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "大饼记账" } },
+      "ja" : { "stringUnit" : { "state" : "translated", "value" : "ねこの大餅家計簿" } } } },
     "NSCameraUsageDescription" : { "localizations" : {
       "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "拍摄小票用于识别记账" } },
       "en" : { "stringUnit" : { "state" : "translated", "value" : "Used to photograph receipts so they can be recognized and logged." } },
