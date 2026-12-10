@@ -173,9 +173,6 @@ struct RootView: View {
                     }
                 }
                 .frame(maxHeight: .infinity)
-                // 给探头的猫和扫小票按钮留一条空位，免得盖住列表内容。
-                .clipped()
-                .padding(.bottom, 34)
                 bottomBar
             }
             // 抽屉开着时，主页只当一块盖子：点一下收回去，不触发下面的按钮。
