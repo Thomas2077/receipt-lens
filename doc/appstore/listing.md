@@ -14,20 +14,35 @@
 说明：拍照识别和 AI 聊天需要你自己的 AI 服务 API Key（费用由服务商收取）。不填也能手动记账。
 
 ## 日本語
-- 名前：大饼记账
-- サブタイトル：レシートを撮って中国語で家計簿
-- キーワード：家計簿,レシート,中国語,翻訳,予算,支出,猫
+- 名前：ねこの大餅家計簿
+- サブタイトル：レシートを撮るだけの家計簿
+- キーワード：家計簿,レシート,翻訳,予算,支出,価格,猫,節約
 - 説明：
-日本のレシートを撮ると、商品を読み取り、中国語に翻訳して分類する家計簿アプリです。月ごとの収支、予算、カレンダー、価格の推移を確認できます。データは端末に保存され、アカウント登録は不要です。
-※アプリの表示は日本語・中国語・英語に対応しています。レシート認識と AI チャットには、ご自身の AI サービスの API キーが必要です（料金は各社が請求します）。
+レシートを撮ると、商品をひとつずつ読み取って分類する家計簿アプリです。
+・月ごとの収支、予算、カレンダー、カテゴリのグラフ
+・同じ商品の時期やお店ごとの価格
+・旅行用の家計簿、口座残高、固定収支
+・データは端末に保存、アカウント登録は不要
+・ノーマルとサイバーピクセルの 2 つのデザイン
+※レシート認識と AI チャットには、ご自身の AI サービスの API キーが必要です（料金は各社が請求します）。キーがなくても手入力で記録できます。
 
 ## English
-- Name: 大饼记账
-- Subtitle: Japanese receipts, in Chinese
-- Keywords: expense,receipt,japan,budget,ledger,chinese,price,cat
+- Name: Dabing Cat Ledger
+- Subtitle: Snap receipts, track spending
+- Keywords: expense,receipt,japan,budget,money,translate,price,cat
 - Description:
-Snap a Japanese receipt and every item is read, translated into Chinese and categorized. See monthly spending, budgets, a calendar and price history. Data stays on your phone; no account needed.
-Note: the app interface is available in English, Japanese and Chinese. Receipt scanning and AI chat require your own AI service API key (billed by the provider). Manual entry works without one.
+Snap a receipt, even a Japanese one, and every item is read, translated into English and categorized.
+· Monthly spending, budgets, a calendar and category charts
+· Price history of the same item across time and stores
+· Travel ledgers, account balances and recurring entries
+· Data stays on your phone; no account needed
+· Two looks: normal and cyber pixel
+Note: receipt scanning and AI chat require your own AI service API key (billed by the provider). Manual entry works without one.
+
+## 1.1.1 更新内容
+- 中文：新增首次使用引导；统计页增加日均、预计支出和常去店铺；明细和统计页更好用；修复若干语言显示问题。
+- 日本語：はじめての方向けのガイドを追加しました。統計に1日平均・今月の見込み・よく行くお店を追加し、明細と統計の画面を使いやすくしました。表示言語の不具合も修正しています。
+- English: Added an intro for new users, daily average, projected spending and frequent stores in Stats, easier Details and Stats screens, and fixes for several language issues.
 
 ## 1.1.0 更新内容
 - 中文：界面新增英语和日语，首次安装跟随系统语言，也可以在设置里切换。
