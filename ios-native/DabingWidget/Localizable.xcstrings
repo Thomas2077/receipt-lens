@@ -50,7 +50,20 @@
       }
     },
     "大饼记账" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dabing Cat Ledger"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ねこの大餅家計簿"
+          }
+        }
+      }
     },
     "扫小票" : {
       "localizations" : {

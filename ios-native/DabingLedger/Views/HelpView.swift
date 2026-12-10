@@ -3,6 +3,7 @@ import SwiftUI
 /// 抽屉里的「帮助」：几条常用操作的说明。
 struct HelpView: View {
     @Environment(Store.self) private var store
+    var showIntro: () -> Void
 
     private let items: [(LocalizedStringKey, LocalizedStringKey)] = [
         ("怎么记一笔？", "点底部中间的「扫小票」拍照、选截图，或者选手动记一笔；也可以点猫头说一句话，让大饼帮你记。"),
@@ -33,6 +34,8 @@ struct HelpView: View {
         let theme = store.theme
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Button("重新看引导", systemImage: "sparkles", action: showIntro)
+                    .font(.system(size: 15, weight: .semibold))
                 ForEach(items.indices, id: \.self) { i in
                     let (q, a) = items[i]
                     VStack(alignment: .leading, spacing: 6) {

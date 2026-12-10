@@ -120,7 +120,7 @@ private struct Streams: View {
                             if let group = b.group { pick(group) }
                         } label: {
                             VStack(spacing: 1) {
-                                Text(b.name).font(.caption2).lineLimit(1)
+                                Text(verbatim: catName(b.name)).font(.caption2).lineLimit(1)
                                 Text(percentText(b.share)).font(theme.number(b.name == "结余" ? 14 : 11))
                             }
                             .minimumScaleFactor(0.6)
@@ -150,7 +150,7 @@ private struct Streams: View {
             }
             .frame(height: 232)
             if let b = branches.first(where: { $0.name == selected }) {
-                Text("\(b.name) \(Money.format(b.value)) · \(percentText(b.share))").font(.subheadline.bold())
+                Text(verbatim: "\(catName(b.name)) \(Money.format(b.value)) · \(percentText(b.share))").font(.subheadline.bold())
             } else {
                 Text("点一个圆看金额和明细").font(.caption).foregroundStyle(theme.secondary)
             }

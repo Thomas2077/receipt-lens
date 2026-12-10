@@ -60,6 +60,8 @@ struct RootView: View {
     @State private var flow: Flow?
     @State private var chatting = false
     @State private var drawer = false
+    @State private var intro = false
+    @AppStorage("introSeen") private var introSeen = false
 
     /// 桌面图标跟着界面风格走：赛博用赛博猫，普通用原来的图标。系统会弹一个「已更改图标」的提示，这个关不掉。
     private func syncIcon() {
@@ -168,6 +170,7 @@ struct RootView: View {
                     switch tab {
                     case 0: HomeView(path: $path, showAll: { tab = 2 }, openMenu: { setDrawer(true) })
                     case 1: PricesView()
+                    case 3: StatsView(month: Date().startOfMonth, path: $path, isTab: true)
                     default: DetailsView(path: $path)
                     }
                 }
@@ -186,7 +189,7 @@ struct RootView: View {
                 case .stats(let month): StatsView(month: month, path: $path)
                 case .settings(let tab): SettingsView(path: $path, tab: tab)
                 case .duplicates: DuplicatesView(path: $path)
-                case .help: HelpView()
+                case .help: HelpView { intro = true }
                 case .about: AboutView()
                 }
             }
@@ -228,6 +231,19 @@ struct RootView: View {
             .foregroundStyle(store.theme.text)
             .neonGrid()
         }
+        .fullScreenCover(isPresented: $intro) {
+            IntroView(close: { intro = false }) {
+                intro = false
+                path = [.settings(3)]
+            }
+            .foregroundStyle(store.theme.text)
+            .neonGrid()
+        }
+        .onAppear {
+            // 只给新安装的人看：已经记过账的老用户升级后不弹。
+            if !introSeen && store.receipts.isEmpty && store.incomes.isEmpty { intro = true }
+            introSeen = true
+        }
         .onOpenURL { url in
             // 小组件和锁屏入口：dabing://scan 直接拍小票，dabing://chat 跟大饼聊。
             switch url.host {
@@ -261,7 +277,7 @@ struct RootView: View {
         HStack {
             HStack {
                 item("首页", tab == 0) { tab = 0 }
-                item("统计", false) { path = [.stats(Date().startOfMonth)] }
+                item("统计", tab == 3) { tab = 3 }
             }
             .frame(maxWidth: .infinity)
             Button { flow = .scan } label: {

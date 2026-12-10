@@ -41,7 +41,7 @@ struct DetailsView: View {
     }
 
     private func hit(_ r: ReceiptData, _ i: ReceiptItem) -> Bool {
-        (tag == nil || i.category == tag) && (query.isEmpty || i.matches(query) || normalized(r.store).contains(normalized(query)))
+        (tag == nil || i.category == tag) && (query.isEmpty || i.matches(query) || normalized(catName(i.category)).contains(normalized(query)) || normalized(r.store).contains(normalized(query)))
     }
 
     var body: some View {
@@ -58,7 +58,7 @@ struct DetailsView: View {
                 Text("明细").font(.title.bold())
                 SearchField(prompt: "搜索店名、商品或标签，例如 日用品", text: $query)
                 if !tags.isEmpty {
-                    Chips(options: tags, selected: { $0 == tag }, tap: { tag = tag == $0 ? nil : $0 }, icons: { $0 })
+                    Chips(options: tags, selected: { $0 == tag }, tap: { tag = tag == $0 ? nil : $0 }, icons: { $0 }, oneLine: true)
                 }
                 PillPicker(options: ["全部 \(store.receipts.count)", "待确认 \(store.receipts.filter(\.needsReview).count)"],
                            selection: Binding(get: { reviewOnly ? 1 : 0 }, set: { reviewOnly = $0 == 1 }))
@@ -106,6 +106,8 @@ struct DetailsView: View {
             }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            // 和下面的卡片左右对齐。
+            .listRowInsets(EdgeInsets(top: 6, leading: 1, bottom: 6, trailing: 1))
             ForEach(days, id: \.key) { day, receipts in
                 Section {
                     ForEach(receipts) { r in
@@ -118,9 +120,12 @@ struct DetailsView: View {
                         Spacer()
                         Text(Money.format(receipts.reduce(0) { $0 + $1.total }))
                     }
+                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 6, trailing: 4))
                 }
             }
         }
+        // 左右边距和价格页一致。
+        .contentMargins(.horizontal, 20, for: .scrollContent)
         .scrollDismissesKeyboard(.immediately)
         .themed(store.theme)
     }
@@ -135,7 +140,7 @@ struct PricesView: View {
     var body: some View {
         let all = Stats.products(store.receipts)
         let k = normalized(query)
-        let results = k.isEmpty ? [] : all.filter { normalized("\($0.name)|\($0.chineseName)|\($0.category)|\(groupOf($0.category))").contains(k) }
+        let results = k.isEmpty ? [] : all.filter { normalized("\($0.name)|\($0.chineseName)|\($0.category)|\(groupOf($0.category))|\(catName($0.category))|\(catName(groupOf($0.category)))").contains(k) }
         // 默认展示价格变化最大的常买商品。
         let featured = all.filter { Stats.recent($0.history).count >= 3 }
             .max { abs(Stats.priceChange(Stats.recent($0.history)) ?? 0) < abs(Stats.priceChange(Stats.recent($1.history)) ?? 0) }
@@ -176,7 +181,7 @@ struct PricesView: View {
                     }
                     VStack(alignment: .leading) {
                         Text(p.name).lineLimit(1)
-                        Text("\(p.chineseName) · \(p.category) · \(p.history.count) 次").font(.caption).foregroundStyle(store.theme.secondary)
+                        Text("\(p.chineseName) · \(catName(p.category)) · \(p.history.count) 次").font(.caption).foregroundStyle(store.theme.secondary)
                     }
                     Spacer()
                     Amount(value: p.history.last?.price ?? 0)
@@ -191,10 +196,11 @@ struct PricesView: View {
         let series = Stats.monthly(shown.history, anchor: shown.anchor)
         Card {
             Text(p.name).font(.headline)
-            Text(T("\(p.chineseName) · \(p.category) · \(shown.recent ? T("近 6 个月") : T("截至 \(Fmt.yearMonth(shown.anchor))")) · 买了 \(shown.history.count) 次"))
+            Text(T("\(p.chineseName) · \(catName(p.category)) · \(shown.recent ? T("近 6 个月") : T("截至 \(Fmt.yearMonth(shown.anchor))")) · 买了 \(shown.history.count) 次"))
                 .font(.caption).foregroundStyle(store.theme.secondary)
             if let change = Stats.priceChange(shown.history, anchor: shown.anchor), Int((change * 100).rounded()) != 0 {
-                Tag(text: "\(change > 0 ? "涨了" : "降了") \(abs(Int((change * 100).rounded())))%", good: change < 0)
+                let percent = abs(Int((change * 100).rounded()))
+                Tag(text: change > 0 ? "涨了 \(percent)%" : "降了 \(percent)%", good: change < 0)
             }
             HStack(alignment: .firstTextBaseline) {
                 Amount(value: shown.history.last?.price ?? 0, size: 30)

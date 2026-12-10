@@ -3,11 +3,11 @@ import PhotosUI
 import SwiftUI
 
 /// Face ID 或手机密码验证。手机没设密码时直接放行。
-@MainActor func verifyOwner(_ reason: String = "查看账户余额") async -> Bool {
+@MainActor func verifyOwner(_ reason: LocalizedStringResource = "查看账户余额") async -> Bool {
     let context = LAContext()
     var error: NSError?
     guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { return true }
-    return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
+    return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: T(reason))) ?? false
 }
 
 /// 首页的「余额」：各支付方式的余额和合计，点一个改余额。

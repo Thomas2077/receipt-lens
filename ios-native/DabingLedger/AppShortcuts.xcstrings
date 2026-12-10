@@ -1,0 +1,14 @@
+{
+  "sourceLanguage" : "zh-Hans",
+  "strings" : {
+    "跟${applicationName}说" : { "localizations" : {
+      "zh-Hans" : { "stringSet" : { "state" : "translated", "values" : [ "跟${applicationName}说", "对${applicationName}说" ] } },
+      "en" : { "stringSet" : { "state" : "translated", "values" : [ "Tell ${applicationName}", "Talk to ${applicationName}" ] } },
+      "ja" : { "stringSet" : { "state" : "translated", "values" : [ "${applicationName}に伝える", "${applicationName}に話す" ] } } } },
+    "用${applicationName}记账" : { "localizations" : {
+      "zh-Hans" : { "stringSet" : { "state" : "translated", "values" : [ "用${applicationName}记账", "${applicationName}记账" ] } },
+      "en" : { "stringSet" : { "state" : "translated", "values" : [ "Log with ${applicationName}", "${applicationName} log expense" ] } },
+      "ja" : { "stringSet" : { "state" : "translated", "values" : [ "${applicationName}で記録", "${applicationName}で家計簿" ] } } } }
+  },
+  "version" : "1.0"
+}

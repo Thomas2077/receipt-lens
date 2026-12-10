@@ -167,7 +167,7 @@ struct BatchView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(e.name).font(.system(size: 14, weight: .bold)).lineLimit(1)
-                        Text("\(Fmt.full(e.date)) · \(e.isIncome ? "收入" : e.category)")
+                        Text(verbatim: "\(Fmt.full(e.date)) · \(catName(e.isIncome ? "收入" : e.category))")
                             .font(.caption).foregroundStyle(theme.secondary)
                         if row.duplicate { Tag(text: "可能已记过") }
                     }
