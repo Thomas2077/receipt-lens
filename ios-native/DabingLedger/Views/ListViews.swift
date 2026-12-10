@@ -58,7 +58,7 @@ struct DetailsView: View {
                 Text("明细").font(.title.bold())
                 SearchField(prompt: "搜索店名、商品或标签，例如 日用品", text: $query)
                 if !tags.isEmpty {
-                    Chips(options: tags, selected: { $0 == tag }, tap: { tag = tag == $0 ? nil : $0 }, icons: { $0 })
+                    Chips(options: tags, selected: { $0 == tag }, tap: { tag = tag == $0 ? nil : $0 }, icons: { $0 }, oneLine: true)
                 }
                 PillPicker(options: ["全部 \(store.receipts.count)", "待确认 \(store.receipts.filter(\.needsReview).count)"],
                            selection: Binding(get: { reviewOnly ? 1 : 0 }, set: { reviewOnly = $0 == 1 }))
@@ -106,6 +106,8 @@ struct DetailsView: View {
             }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            // 和下面的卡片左右对齐。
+            .listRowInsets(EdgeInsets(top: 6, leading: 1, bottom: 6, trailing: 1))
             ForEach(days, id: \.key) { day, receipts in
                 Section {
                     ForEach(receipts) { r in
@@ -118,9 +120,12 @@ struct DetailsView: View {
                         Spacer()
                         Text(Money.format(receipts.reduce(0) { $0 + $1.total }))
                     }
+                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 6, trailing: 4))
                 }
             }
         }
+        // 左右边距和价格页一致。
+        .contentMargins(.horizontal, 20, for: .scrollContent)
         .scrollDismissesKeyboard(.immediately)
         .themed(store.theme)
     }

@@ -168,10 +168,14 @@ struct RootView: View {
                     switch tab {
                     case 0: HomeView(path: $path, showAll: { tab = 2 }, openMenu: { setDrawer(true) })
                     case 1: PricesView()
+                    case 3: StatsView(month: Date().startOfMonth, path: $path, isTab: true)
                     default: DetailsView(path: $path)
                     }
                 }
                 .frame(maxHeight: .infinity)
+                // 给探头的猫和扫小票按钮留一条空位，免得盖住列表内容。
+                .clipped()
+                .padding(.bottom, 34)
                 bottomBar
             }
             // 抽屉开着时，主页只当一块盖子：点一下收回去，不触发下面的按钮。
@@ -261,7 +265,7 @@ struct RootView: View {
         HStack {
             HStack {
                 item("首页", tab == 0) { tab = 0 }
-                item("统计", false) { path = [.stats(Date().startOfMonth)] }
+                item("统计", tab == 3) { tab = 3 }
             }
             .frame(maxWidth: .infinity)
             Button { flow = .scan } label: {

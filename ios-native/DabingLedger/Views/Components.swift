@@ -54,8 +54,27 @@ struct Chips: View {
     var tap: (String) -> Void
     /// 给每个选项前面配一个像素图标（分类选择用）。
     var icons: ((String) -> String?)?
+    /// 排成一行左右滑，不换行。
+    var oneLine = false
     var body: some View {
-        FlowLayout(spacing: 8) {
+        if oneLine {
+            ScrollView(.horizontal, showsIndicators: false) {
+                // 右边多留一段：滑到头时最后一个按钮停在淡出区外面。
+                HStack(spacing: 8) { chips }.padding(1).padding(.trailing, 40)
+            }
+            // 右边缘淡出，提示还能往右滑。
+            .mask {
+                HStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 56)
+                }
+            }
+        } else {
+            FlowLayout(spacing: 8) { chips }
+        }
+    }
+
+    private var chips: some View {
             ForEach(options, id: \.self) { option in
                 Button { tap(option) } label: {
                     HStack(spacing: 6) {
@@ -71,7 +90,6 @@ struct Chips: View {
                     .overlay(Capsule().stroke(store.theme.divider))
                     .buttonStyle(.plain)
             }
-        }
     }
 }
 

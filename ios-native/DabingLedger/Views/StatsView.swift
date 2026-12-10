@@ -75,6 +75,8 @@ struct StatsView: View {
     @Environment(Store.self) private var store
     @State var month: Date
     @Binding var path: [Route]
+    /// 从底栏进来时自己画大标题（那里没有导航栏）；从首页点进来时用导航栏。
+    var isTab = false
     @State private var tab = 0
     @State private var year = Date().yearNumber
     @State private var group: String?
@@ -84,6 +86,7 @@ struct StatsView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
+                if isTab { Text("统计").font(.title.bold()).frame(maxWidth: .infinity, alignment: .leading) }
                 PillPicker(options: ["月度分类", "年度趋势", "年度汇总"], selection: $tab)
                 if tab == 0 {
                     monthly
@@ -254,7 +257,7 @@ struct StatsView: View {
 
     @ViewBuilder private func change(_ rate: Double?) -> some View {
         if let rate {
-            Text(percent(rate)).font(.caption.bold()).foregroundStyle(rate > 0 ? store.theme.warning : store.theme.income)
+            Text(percent(rate)).font(.caption.bold()).foregroundStyle((rate * 100).rounded() == 0 ? store.theme.secondary : rate > 0 ? store.theme.warning : store.theme.income)
         }
     }
 
@@ -267,7 +270,7 @@ struct StatsView: View {
             if before > 0 {
                 let rate = Double(now - before) / Double(before)
                 Text(percent(rate)).font(.caption.bold())
-                    .foregroundStyle((rate > 0) == upIsBad ? store.theme.warning : store.theme.income)
+                    .foregroundStyle((rate * 100).rounded() == 0 ? store.theme.secondary : (rate > 0) == upIsBad ? store.theme.warning : store.theme.income)
             } else {
                 Text("—").font(.caption).foregroundStyle(store.theme.secondary)
             }
