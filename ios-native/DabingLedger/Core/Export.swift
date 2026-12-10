@@ -12,7 +12,7 @@ extension Store {
         for r in allReceipts.sorted(by: { $0.date < $1.date }) {
             let book = ledgers.first { $0.id == r.ledger }?.name ?? catName("个人账本")
             for i in r.items {
-                lines.append([Fmt.day(r.date), catName("支出"), r.store, catName(i.category), i.translatedName.isEmpty ? i.originalName : i.translatedName,
+                lines.append([Fmt.day(r.date), catName("支出"), r.store, catName(i.category), i.shownName,
                               String(i.quantity), Money.input(i.price), r.paymentMethod, "", book].map(cell).joined(separator: ","))
             }
             // 税单独一行，这样表格里每张小票加起来和合计一致。

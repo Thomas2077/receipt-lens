@@ -33,7 +33,7 @@ enum ChatRecord {
         let offset = field("integer", "0 = 本月，-1 = 上个月")
         let date = field("string", "日期 YYYY-MM-DD；用户没说就不填")
         let item = object([
-            "name": field("string", "花销的中文名"), "category": field("string", values: allCategories),
+            "name": field("string", "花销的名称，用\(Lang.current.modelName)"), "category": field("string", values: allCategories),
             "amount": field("number", "这一项的总金额（元）"), "quantity": field("integer"),
         ], required: ["name", "category", "amount"])
         return [
