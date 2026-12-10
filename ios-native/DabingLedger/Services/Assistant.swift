@@ -24,7 +24,7 @@ enum ChatRecord {
     let budget: Int
     var record: (ChatRecord) -> Void
 
-    static let suggestions = ["这个月零食花了多少？", "哪家超市最常去？", "外食怎么省一点？", "这个月还能花多少？"]
+    static var suggestions: [String] { [T("这个月零食花了多少？"), T("哪家超市最常去？"), T("外食怎么省一点？"), T("这个月还能花多少？")] }
 
     private var tools: [JSON] {
         func tool(_ name: String, _ description: String, _ properties: JSON, required: [String] = []) -> JSON {
@@ -65,7 +65,7 @@ enum ChatRecord {
         用户说花了钱或收到钱时直接调用 add_expense / add_income，再用一句话说记了什么。语音输入可能有错别字；金额不清楚就先问。只记这一条消息里说的账。用户说每月固定要花的钱（房租、话费等）就调用 add_recurring，几号或金额没说就先问，设好后一句话说明每月几号自动记多少。
         记账货币是\(Money.name(Money.home))（\(Money.home)），工具返回的金额都是这个货币（单位：元）。今天是 \(Fmt.day(Date()))。
         一共 \(receipts.count) 张小票，有记录的月份：\(months)。
-        涉及金额、次数、价格的内容都先查工具，不要估算。用简体中文回答 1 到 3 句，金额写成 \(Money.homeInfo.symbol)3,420 并用 **…** 加粗，不要标题、列表、表格。和记账无关的问题简单说明你只能记账查账。
+        涉及金额、次数、价格的内容都先查工具，不要估算。用\(Lang.current.modelName)回答 1 到 3 句，金额写成 \(Money.homeInfo.symbol)3,420 并用 **…** 加粗，不要标题、列表、表格。和记账无关的问题简单说明你只能记账查账。
         """
     }
 
@@ -83,7 +83,7 @@ enum ChatRecord {
             let month = Date().addingMonths((input["month_offset"] as? NSNumber)?.intValue ?? 0)
             let total = Stats.total(receipts, in: month)
             let groups = Stats.groupTotals(Stats.receipts(receipts, in: month)).sorted { $0.value > $1.value }
-            answer.chartTitle = "\(Fmt.month(month)) · 各分类"
+            answer.chartTitle = T("\(Fmt.month(month)) · 各分类")
             answer.bars = groups.map { ChartBar(label: $0.key, value: $0.value) }
             return ["total": amount(total), "budget": amount(budget), "remaining": amount(budget - total),
                     "by_group": Dictionary(uniqueKeysWithValues: groups.map { ($0.key, amount($0.value)) })] as JSON
@@ -91,7 +91,7 @@ enum ChatRecord {
             let hits = list(input).flatMap { r in r.items.filter { $0.matches(keyword) }.map { (r, $0) } }
             let byMonth = Dictionary(grouping: hits, by: { $0.0.date.startOfMonth })
                 .map { ($0.key, $0.value.reduce(0) { $0 + $1.1.price }) }.sorted { $0.0 > $1.0 }
-            answer.chartTitle = "\(keyword) · 按月份"
+            answer.chartTitle = T("\(keyword) · 按月份")
             answer.bars = byMonth.prefix(6).map { ChartBar(label: Fmt.yearMonth($0.0), value: $0.1) }
             return ["found": hits.count, "total": amount(hits.reduce(0) { $0 + $1.1.price }),
                     "items": hits.prefix(20).map { r, i in
@@ -99,7 +99,7 @@ enum ChatRecord {
                     }] as JSON
         case "compare_stores":
             let visits = Array(Stats.storeVisits(list(input)).prefix(6))
-            answer.chartTitle = "各店铺花费"
+            answer.chartTitle = T("各店铺花费")
             answer.bars = visits.map { ChartBar(label: $0.store, value: $0.total) }
             return visits.map { ["store": $0.store, "visits": $0.visits, "total": amount($0.total)] as JSON }
         case "query_price":
@@ -109,7 +109,7 @@ enum ChatRecord {
             }
             let shown = Stats.display(p)
             let stores = Stats.cheapest(shown.history)
-            answer.chartTitle = "\(p.name) · 各店价格"
+            answer.chartTitle = T("\(p.name) · 各店价格")
             answer.bars = stores.map { ChartBar(label: $0.store, value: $0.price) }
             return ["name": p.name, "chinese": p.chineseName, "times": shown.history.count,
                     "latest": shown.history.last.map { amount($0.price) } ?? 0,

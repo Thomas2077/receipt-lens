@@ -29,6 +29,12 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if tab == 0 {
+                Labeled("语言") {
+                    Chips(options: AppLanguage.allCases.map { $0 == .system ? T("跟随系统") : $0.label },
+                          selected: { $0 == (store.language == .system ? T("跟随系统") : store.language.label) }) { name in
+                        store.language = AppLanguage.allCases.first { ($0 == .system ? T("跟随系统") : $0.label) == name } ?? .system
+                    }
+                }
                 Labeled("界面风格") {
                     HStack(alignment: .top, spacing: 12) {
                         themeOption(cyber: false, name: "普通", desc: "奶油色底、咖啡棕，温暖可爱")
@@ -39,7 +45,7 @@ struct SettingsView: View {
                 if tab == 1 {
                 Card { RecurringSection() }
                 Card {
-                Labeled("记账货币\(busy ? "（正在处理…）" : "")") {
+                Labeled(busy ? "记账货币（正在处理…）" : "记账货币") {
                     Chips(options: Money.all.map(\.name), selected: { $0 == Money.name(store.currency) }) { name in
                         let code = Money.all.first { $0.name == name }?.code
                         if !busy && code != store.currency { newCurrency = code }
@@ -67,7 +73,7 @@ struct SettingsView: View {
                     Button("从备份恢复", systemImage: "square.and.arrow.down") { importing = true }
                         .buttonStyle(BigButtonStyle(theme: theme))
                     Button("导出 CSV（Excel 能打开）", systemImage: "tablecells") {
-                        do { csvURL = try store.exportCSV() } catch { message = "导出失败：\(error.localizedDescription)" }
+                        do { csvURL = try store.exportCSV() } catch { message = T("导出失败：\(error.localizedDescription)") }
                     }
                     .buttonStyle(BigButtonStyle(theme: theme))
                     if let csvURL { ShareLink("分享 \(csvURL.lastPathComponent)", item: csvURL) }
@@ -89,7 +95,7 @@ struct SettingsView: View {
         }
         .keyboardDone()
         .themed(store.theme)
-        .navigationTitle(Self.tabs[tab].name)
+        .navigationTitle(LocalizedStringKey(Self.tabs[tab].name))
         .onAppear { budget = Money.input(store.monthlyBudget) }
         .alert("改用\(Money.name(newCurrency ?? ""))记账？", isPresented: presented($newCurrency), presenting: newCurrency) { code in
             Button("取消", role: .cancel) {}
@@ -124,7 +130,7 @@ struct SettingsView: View {
     }
 
     /// 用那个风格自己的颜色和字体画一张小预览。
-    private func themeOption(cyber: Bool, name: String, desc: String) -> some View {
+    private func themeOption(cyber: Bool, name: LocalizedStringKey, desc: LocalizedStringKey) -> some View {
         let t = cyber ? Theme.cyber : Theme.normal
         let active = store.cyber == cyber
         let current = store.theme
@@ -187,7 +193,7 @@ struct SettingsView: View {
 
     private func export(images: Bool) {
         do { shareURL = try store.exportBackup(includeImages: images) }
-        catch { message = "导出失败：\(error.localizedDescription)" }
+        catch { message = T("导出失败：\(error.localizedDescription)") }
     }
 
     private func read(_ result: Result<URL, Error>) {
@@ -206,9 +212,9 @@ struct SettingsView: View {
             let added = try store.importBackup(file, replace: replace)
             budget = Money.input(store.monthlyBudget)
             let groups = Duplicates.groups(store.receipts, ignored: store.ignored).count
-            message = "\(replace ? "已恢复" : "新加入") \(added.receipts) 张小票、\(added.incomes) 笔收入。"
-                + "\n现在有固定收支 \(store.recurring.count) 条、账户 \(store.accounts.count) 个、分类预算 \(store.categoryBudgets.count) 个。"
-                + (groups > 0 ? "\n发现 \(groups) 组可能重复的小票，可以在「检查全部重复」里处理。" : "")
+            message = (replace ? T("已恢复 \(added.receipts) 张小票、\(added.incomes) 笔收入。") : T("新加入 \(added.receipts) 张小票、\(added.incomes) 笔收入。"))
+                + "\n" + T("现在有固定收支 \(store.recurring.count) 条、账户 \(store.accounts.count) 个、分类预算 \(store.categoryBudgets.count) 个。")
+                + (groups > 0 ? "\n" + T("发现 \(groups) 组可能重复的小票，可以在「检查全部重复」里处理。") : "")
         } catch {
             message = error.localizedDescription
         }

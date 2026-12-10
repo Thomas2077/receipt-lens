@@ -63,8 +63,8 @@ private struct AdaptiveFont: ViewModifier {
 /// 小节标题：前面有个猫爪。
 struct SectionTitle: View {
     @Environment(Store.self) private var store
-    var title: String
-    init(_ title: String) { self.title = title }
+    var title: LocalizedStringKey
+    init(_ title: LocalizedStringKey) { self.title = title }
     var body: some View {
         HStack(spacing: 6) {
             if store.cyber {
@@ -84,7 +84,7 @@ struct SectionTitle: View {
 
 struct Tag: View {
     @Environment(Store.self) private var store
-    var text: String
+    var text: LocalizedStringKey
     var good = false
     var body: some View {
         let color = good ? store.theme.income : store.theme.warning
@@ -101,7 +101,7 @@ struct Tag: View {
 struct EditorSheet<Content: View>: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    var title: String
+    var title: LocalizedStringKey
     var disabled = false
     /// 有值时左边按钮是「删除」，否则是「取消」。
     var delete: (() -> Void)?
@@ -115,7 +115,7 @@ struct EditorSheet<Content: View>: View {
                 Text(title).font(.system(size: 17, weight: .bold))
                 content
                 HStack(spacing: 12) {
-                    Button(delete == nil ? "取消" : "删除") {
+                    Button(delete == nil ? LocalizedStringKey("取消") : LocalizedStringKey("删除")) {
                         delete?()
                         dismiss()
                     }
@@ -141,9 +141,9 @@ struct EditorSheet<Content: View>: View {
 /// 上面小字标题，下面内容。
 struct Labeled<Content: View>: View {
     @Environment(Store.self) private var store
-    var label: String
+    var label: LocalizedStringKey
     @ViewBuilder var content: Content
-    init(_ label: String, @ViewBuilder content: () -> Content) {
+    init(_ label: LocalizedStringKey, @ViewBuilder content: () -> Content) {
         self.label = label
         self.content = content()
     }
@@ -204,7 +204,7 @@ struct SwipeToDelete<Content: View>: View {
 /// 胶囊形分段选择。
 struct PillPicker: View {
     @Environment(Store.self) private var store
-    var options: [String]
+    var options: [LocalizedStringKey]
     @Binding var selection: Int
     var body: some View {
         let theme = store.theme
@@ -230,7 +230,7 @@ struct PillPicker: View {
 
 struct SearchField: View {
     @Environment(Store.self) private var store
-    var prompt: String
+    var prompt: LocalizedStringKey
     @Binding var text: String
     var body: some View {
         HStack(spacing: 10) {

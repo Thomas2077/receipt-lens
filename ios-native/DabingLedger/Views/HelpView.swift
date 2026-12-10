@@ -4,7 +4,7 @@ import SwiftUI
 struct HelpView: View {
     @Environment(Store.self) private var store
 
-    private let items: [(String, String)] = [
+    private let items: [(LocalizedStringKey, LocalizedStringKey)] = [
         ("怎么记一笔？", "点底部中间的「扫小票」拍照、选截图，或者选手动记一笔；也可以点猫头说一句话，让大饼帮你记。"),
         ("扫小票需要什么？", "要在设置的「大饼」里填模型的 API Key。Key 只保存在这台手机的钥匙串里。"),
         ("怎么设置「轻点背面」截屏记账？", """
@@ -18,11 +18,11 @@ struct HelpView: View {
         ("敲背面没反应？", "先在「快捷指令」里直接点「识别截图记账」试一次，有权限提示就点允许。能运行但敲击没反应时，检查「轻点两下」选的是不是它；手机壳太厚可以摘掉再试。"),
         ("怎么用 Siri 记账？", "对 Siri 说「跟大饼记账说」，它问你要说什么时，说「午饭花了 800」这样的一句话。需要先在设置的「大饼」里配置好模型。"),
         ("怎么开旅行账本？","首页卡片右上角点「个人账本」，选「新建账本」。在哪个账本里记，就记进哪个账本。"),
-        ("账户余额怎么看？", "首页卡片里的「账户」，默认隐藏金额，点眼睛并通过 Face ID 才会显示。"),
+        ("账户余额怎么看？", "首页卡片里的「余额」，默认隐藏金额，点眼睛并通过 Face ID 才会显示。"),
         ("数据会丢吗？", "数据只在这台手机上。每天第一次打开会自动备份到「文件」App，也可以在设置的「数据」里手动导出。"),
     ]
 
-    @ViewBuilder private func shot(_ caption: String, _ name: String) -> some View {
+    @ViewBuilder private func shot(_ caption: LocalizedStringKey, _ name: String) -> some View {
         Text(caption).font(.caption).padding(.top, 6)
         Image(name).resizable().scaledToFit()
             .clipShape(.rect(cornerRadius: 10))
@@ -33,11 +33,12 @@ struct HelpView: View {
         let theme = store.theme
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                ForEach(items, id: \.0) { q, a in
+                ForEach(items.indices, id: \.self) { i in
+                    let (q, a) = items[i]
                     VStack(alignment: .leading, spacing: 6) {
                         Text(q).font(.system(size: 15, weight: .semibold))
                         Text(a).font(.system(size: 14)).foregroundStyle(theme.secondary)
-                        if q.contains("设置「轻点背面」") {
+                        if i == 2 {
                             shot("第 1–4 步做好后是这样：", "HelpShortcut")
                             shot("第 5 步选中它：", "HelpBackTap")
                         }

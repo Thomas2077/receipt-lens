@@ -44,7 +44,7 @@ struct ConfirmView: View {
                     Button { editingInfo = true } label: {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 6) {
-                                Text(receipt.store.isEmpty ? "点这里填写店铺" : receipt.store)
+                                Text(receipt.store.isEmpty ? T("点这里填写店铺") : receipt.store)
                                     .font(.system(size: 19, weight: .bold)).lineLimit(1)
                                     .foregroundStyle(receipt.store.isEmpty ? theme.secondary : theme.text)
                                 Image(systemName: "pencil").font(.system(size: 14)).foregroundStyle(theme.secondary)
@@ -261,11 +261,11 @@ struct ConfirmView: View {
         .accessibilityLabel(photos.isEmpty ? "修改小票信息" : "放大查看照片")
     }
 
-    private func notice(_ text: String) -> some View {
+    private func notice(_ text: LocalizedStringKey) -> some View {
         Text(text).font(.caption).foregroundStyle(store.theme.warning)
     }
 
-    private func link(_ title: String, _ action: @escaping () -> Void) -> some View {
+    private func link(_ title: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(store.theme.accent)
@@ -311,6 +311,7 @@ struct ItemEditor: View {
     var done: (ReceiptItem?) -> Void
     @State private var name = ""
     @State private var chinese = ""
+    @State private var english = ""
     @State private var category = "其他"
     @State private var amount = ""
     @State private var quantity = "1"
@@ -349,8 +350,9 @@ struct ItemEditor: View {
                     }
             }
             Labeled("中文") { TextField("例如 鸡蛋 10个装", text: $chinese).fieldBox(theme) }
+            Labeled("English") { TextField("e.g. Eggs, pack of 10", text: $english).fieldBox(theme) }
             if let fx {
-                PillPicker(options: [Money.name(fx.code), Money.name(Money.home)],
+                PillPicker(options: [LocalizedStringKey(Money.name(fx.code)), LocalizedStringKey(Money.name(Money.home))],
                            selection: Binding(get: { inForeign ? 0 : 1 }, set: { next in
                                let current = price
                                inForeign = next == 0
@@ -371,6 +373,7 @@ struct ItemEditor: View {
         .onAppear {
             name = item.originalName
             chinese = item.translatedName.trimmingCharacters(in: CharacterSet(charactersIn: "?？"))
+            english = (item.englishName ?? "").trimmingCharacters(in: CharacterSet(charactersIn: "?？"))
             category = item.category
             quantity = String(item.quantity)
             inForeign = fx != nil
@@ -383,6 +386,7 @@ struct ItemEditor: View {
         var next = item
         next.originalName = n
         next.translatedName = chinese.isEmpty ? n : chinese
+        next.englishName = english.isEmpty ? nil : english
         next.category = category
         next.price = price
         next.quantity = max(1, Int(quantity) ?? 1)
@@ -564,7 +568,7 @@ private struct DuplicateSheet: View {
     }
 
     private func chipTitle(_ storeName: String) -> String {
-        storeName == incoming.store ? "新：\(storeName)" : "旧：\(storeName)"
+        storeName == incoming.store ? T("新：\(storeName)") : T("旧：\(storeName)")
     }
 
     private func option(_ c: ReceiptData, active: Bool) -> some View {
@@ -587,11 +591,11 @@ private struct DuplicateSheet: View {
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
-    private func summary(_ title: String, _ r: ReceiptData, highlight: Bool = false) -> some View {
+    private func summary(_ title: LocalizedStringKey, _ r: ReceiptData, highlight: Bool = false) -> some View {
         let theme = store.theme
         return VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.system(size: 12)).foregroundStyle(theme.secondary)
-            Text(r.store.isEmpty ? "（没有店名）" : r.store).font(.system(size: 15, weight: .bold)).lineLimit(2)
+            Text(r.store.isEmpty ? T("（没有店名）") : r.store).font(.system(size: 15, weight: .bold)).lineLimit(2)
             Text(Fmt.fullSec(r.date)).font(.system(size: 12)).foregroundStyle(theme.secondary)
             Text(Money.format(r.total)).font(theme.number(17))
             Text("\(r.count) 件商品").font(.system(size: 12)).foregroundStyle(theme.secondary)

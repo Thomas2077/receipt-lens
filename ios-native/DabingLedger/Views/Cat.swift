@@ -374,3 +374,66 @@ struct PawBar: View {
         .onAppear { withAnimation(.easeOut(duration: 0.8)) { shown = true } }
     }
 }
+
+/// 底栏的猫咪图标（普通外观）：首页猫脸、统计毛线球、价格小鱼、明细猫爪账本。
+/// 按 32×32 画，颜色跟着 foregroundStyle，选中时里面填一层淡色。
+struct CatTabIcon: View {
+    let title: String
+    var selected = false
+
+    var body: some View {
+        Canvas { context, size in
+            context.scaleBy(x: size.width / 32, y: size.height / 32)
+            var body = Path(), lines = Path(), dots = Path()
+            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+            func poly(_ path: inout Path, _ points: [(CGFloat, CGFloat)]) { path.addLines(points.map { p($0.0, $0.1) }) }
+            func dot(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) {
+                dots.addEllipse(in: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2))
+            }
+            func curve(_ from: (CGFloat, CGFloat), _ c1: (CGFloat, CGFloat), _ c2: (CGFloat, CGFloat), _ to: (CGFloat, CGFloat)) {
+                lines.move(to: p(from.0, from.1))
+                lines.addCurve(to: p(to.0, to.1), control1: p(c1.0, c1.1), control2: p(c2.0, c2.1))
+            }
+            switch title {
+            case "首页":
+                poly(&body, [(5, 28), (5, 5), (13, 11), (19, 11), (27, 5), (27, 28)])
+                body.closeSubpath()
+                dot(12, 18, 1.4, 1.4)
+                dot(20, 18, 1.4, 1.4)
+                lines.move(to: p(13.5, 22))
+                lines.addQuadCurve(to: p(16, 22), control: p(14.7, 23.8))
+                lines.addQuadCurve(to: p(18.5, 22), control: p(17.3, 23.8))
+            case "统计":
+                body.addEllipse(in: CGRect(x: 4, y: 4, width: 22, height: 22))
+                curve((6, 9), (13, 10), (20, 16), (22, 24))
+                curve((5, 17), (11, 17), (16, 21), (18, 26))
+                curve((10, 5), (17, 6), (24, 12), (26, 18))
+                curve((23, 23), (25, 27), (27, 29), (30, 26))
+            case "价格":
+                body.move(to: p(4, 16))
+                body.addQuadCurve(to: p(23, 16), control: p(13.5, 4))
+                body.addQuadCurve(to: p(4, 16), control: p(13.5, 28))
+                poly(&lines, [(23, 16), (29, 10), (29, 22), (23, 16)])
+                dot(10, 14, 1.5, 1.5)
+                lines.move(to: p(15, 12))
+                lines.addQuadCurve(to: p(15, 20), control: p(18, 16))
+            default:
+                body.addRoundedRect(in: CGRect(x: 6, y: 4, width: 20, height: 24), cornerSize: CGSize(width: 3, height: 3))
+                poly(&lines, [(11, 4), (11, 28)])
+                dot(18.5, 19, 3.8, 3.2)
+                for toe in [(14.2, 15.0), (16.9, 12.5), (20.1, 12.5), (22.8, 15.0)] { dot(toe.0, toe.1, 1.6, 1.6) }
+            }
+            if selected {
+                var faded = context
+                faded.opacity = 0.18
+                faded.fill(body, with: .foreground)
+            }
+            let style = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+            context.stroke(body, with: .foreground, style: style)
+            context.stroke(lines, with: .foreground, style: style)
+            context.fill(dots, with: .foreground)
+        }
+        .frame(width: 26, height: 26)
+        .accessibilityHidden(true)
+    }
+}

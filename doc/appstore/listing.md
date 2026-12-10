@@ -19,7 +19,7 @@
 - キーワード：家計簿,レシート,中国語,翻訳,予算,支出,猫
 - 説明：
 日本のレシートを撮ると、商品を読み取り、中国語に翻訳して分類する家計簿アプリです。月ごとの収支、予算、カレンダー、価格の推移を確認できます。データは端末に保存され、アカウント登録は不要です。
-※アプリの表示言語は中国語です。レシート認識と AI チャットには、ご自身の AI サービスの API キーが必要です（料金は各社が請求します）。
+※アプリの表示は日本語・中国語・英語に対応しています。レシート認識と AI チャットには、ご自身の AI サービスの API キーが必要です（料金は各社が請求します）。
 
 ## English
 - Name: 大饼记账
@@ -27,7 +27,12 @@
 - Keywords: expense,receipt,japan,budget,ledger,chinese,price,cat
 - Description:
 Snap a Japanese receipt and every item is read, translated into Chinese and categorized. See monthly spending, budgets, a calendar and price history. Data stays on your phone; no account needed.
-Note: the app interface is in Chinese. Receipt scanning and AI chat require your own AI service API key (billed by the provider). Manual entry works without one.
+Note: the app interface is available in English, Japanese and Chinese. Receipt scanning and AI chat require your own AI service API key (billed by the provider). Manual entry works without one.
+
+## 1.1.0 更新内容
+- 中文：界面新增英语和日语，首次安装跟随系统语言，也可以在设置里切换。
+- 日本語：表示言語に日本語と英語を追加しました。初回は端末の言語に合わせ、設定から切り替えられます。
+- English: Added English and Japanese. The app follows your system language and you can switch it in Settings.
 
 ## 审核备注（English）
 The app has no login. To test receipt scanning: swipe right on the home screen → 大饼 → choose Claude → paste the review API key → 保存 Key → 同意.

@@ -10,7 +10,7 @@ import SwiftUI
     return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
 }
 
-/// 首页的「账户」：各支付方式的余额和合计，点一个改余额。
+/// 首页的「余额」：各支付方式的余额和合计，点一个改余额。
 struct AccountsCard: View {
     @Environment(Store.self) private var store
     @State private var editing: String?
@@ -35,7 +35,7 @@ struct AccountsCard: View {
                     withAnimation(.easeInOut(duration: 0.22)) { expanded.toggle() }
                 } label: {
                     HStack(spacing: 6) {
-                        Text("账户").font(.system(size: 14, weight: .semibold))
+                        Text("余额").font(.system(size: 14, weight: .semibold))
                         Image(systemName: "chevron.down")
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(theme.secondary)
@@ -44,7 +44,7 @@ struct AccountsCard: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(expanded ? "收起账户" : "展开账户")
+                .accessibilityLabel(expanded ? "收起余额" : "展开余额")
                 Spacer()
                 if !store.accounts.isEmpty {
                     Text("合计").font(.caption).foregroundStyle(theme.secondary)

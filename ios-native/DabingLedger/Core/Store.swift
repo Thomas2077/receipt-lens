@@ -88,9 +88,17 @@ enum Images {
     var cyber: Bool {
         didSet { defaults.set(cyber, forKey: "cyber") }
     }
+    /// 界面语言。改了之后所有读 theme 的页面都会重新画。
+    var language: AppLanguage {
+        didSet {
+            defaults.set(language.rawValue, forKey: "language")
+            Lang.current = language
+        }
+    }
     @ObservationIgnored private let defaults = UserDefaults.standard
 
     init(container: ModelContainer) {
+        language = Lang.current
         self.container = container
         let saved = UserDefaults.standard.string(forKey: "currency")
         let code = saved ?? Money.device
@@ -114,7 +122,11 @@ enum Images {
         postRecurring()
     }
 
-    var theme: Theme { cyber ? .cyber : .normal }
+    /// 顺便读一下 language：几乎每个页面都读 theme，这样换语言时它们会一起刷新。
+    var theme: Theme {
+        _ = language
+        return cyber ? .cyber : .normal
+    }
 
     private func records<T: PersistentModel>(_ type: T.Type) -> [T] {
         (try? context.fetch(FetchDescriptor<T>())) ?? []

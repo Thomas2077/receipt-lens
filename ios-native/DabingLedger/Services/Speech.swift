@@ -7,7 +7,8 @@ import Speech
     var listening = false
     var heard = ""
     var error: String?
-    @ObservationIgnored private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "zh-CN"))
+    /// 语言跟着界面走，每次现取。
+    @ObservationIgnored private var recognizer: SFSpeechRecognizer? { SFSpeechRecognizer(locale: Lang.current.speechLocale) }
     @ObservationIgnored private let engine = AVAudioEngine()
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
     @ObservationIgnored private var task: SFSpeechRecognitionTask?
@@ -19,7 +20,7 @@ import Speech
         let speech = await Self.requestSpeech()
         let microphone = await AVAudioApplication.requestRecordPermission()
         guard speech, microphone else {
-            error = "请在系统设置里允许使用麦克风和语音识别。"
+            error = T("请在系统设置里允许使用麦克风和语音识别。")
             return
         }
         // 授权弹窗会打断按住，授权完再按一次。
@@ -42,7 +43,7 @@ import Speech
                 Task { @MainActor in self?.heard = text }
             }
         } catch {
-            self.error = "没法开始录音：\(error.localizedDescription)"
+            self.error = T("没法开始录音：\(error.localizedDescription)")
             teardown()
         }
     }

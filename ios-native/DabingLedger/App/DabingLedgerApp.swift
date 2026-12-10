@@ -16,7 +16,7 @@ import SwiftUI
             RootView()
                 .environment(store)
                 .environment(Inbox.shared)
-                .environment(\.locale, Locale(identifier: "zh_CN"))
+                .environment(\.locale, store.language.locale)
                 .tint(store.theme.accent)
                 .preferredColorScheme(store.cyber ? .dark : .light)
         }
@@ -76,7 +76,7 @@ struct RootView: View {
         let info = Bundle.main.infoDictionary
         let v = info?["CFBundleShortVersionString"] as? String ?? "?"
         let b = info?["CFBundleVersion"] as? String ?? "?"
-        return "版本 \(v)（\(b)）"
+        return T("版本 \(v)（\(b)）")
     }
 
     /// 主页现在向右推了多少（0 = 关着，drawerWidth = 全开），手指拖动时跟着走。
@@ -120,7 +120,7 @@ struct RootView: View {
                 } label: {
                     HStack(spacing: 14) {
                         Image(systemName: SettingsView.tabs[i].icon).font(.system(size: 20)).frame(width: 28)
-                        Text(SettingsView.tabs[i].name).font(.system(size: 17, weight: .semibold))
+                        Text(LocalizedStringKey(SettingsView.tabs[i].name)).font(.system(size: 17, weight: .semibold))
                         Spacer()
                     }
                     .frame(height: 50)
@@ -139,7 +139,7 @@ struct RootView: View {
                 } label: {
                     HStack(spacing: 14) {
                         Image(systemName: icon).font(.system(size: 18)).frame(width: 28)
-                        Text(title).font(.system(size: 15, weight: .semibold))
+                        Text(LocalizedStringKey(title)).font(.system(size: 15, weight: .semibold))
                         Spacer()
                     }
                     .frame(height: 44)
@@ -191,7 +191,8 @@ struct RootView: View {
                 }
             }
         }
-        .clipShape(.rect(cornerRadius: shift > 0 ? 28 : 0))
+        // 用 mask 而不是 clipShape：连状态栏和底部横条那两块一起跟着页面滑走。
+        .mask { RoundedRectangle(cornerRadius: shift > 0 ? 44 : 0).ignoresSafeArea() }
         .shadow(color: .black.opacity(shift > 0 ? 0.22 : 0), radius: 14)
         .offset(x: shift)
         }
@@ -259,8 +260,8 @@ struct RootView: View {
     private var bottomBar: some View {
         HStack {
             HStack {
-                item("首页", "house", tab == 0) { tab = 0 }
-                item("统计", "chart.pie", false) { path = [.stats(Date().startOfMonth)] }
+                item("首页", tab == 0) { tab = 0 }
+                item("统计", false) { path = [.stats(Date().startOfMonth)] }
             }
             .frame(maxWidth: .infinity)
             Button { flow = .scan } label: {
@@ -279,31 +280,29 @@ struct RootView: View {
             .offset(y: -20)
             .padding(.bottom, -20)
             HStack {
-                item("价格", "chart.line.uptrend.xyaxis", tab == 1) { tab = 1 }
-                item("明细", "list.bullet", tab == 2) { tab = 2 }
+                item("价格", tab == 1) { tab = 1 }
+                item("明细", tab == 2) { tab = 2 }
             }
             .frame(maxWidth: .infinity)
         }
         .padding(.top, 6)
         // 分隔线放在背景层，不能压在扫小票按钮上。
         .background(alignment: .top) { Rectangle().fill(store.theme.divider).frame(height: 1) }
-        .background(store.theme.card.ignoresSafeArea(edges: .bottom))
+        .background(store.theme.background.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .topLeading) { PeekCat { chatting = true }.offset(x: 18, y: -45) }
         .zIndex(1)
     }
 
-    private func item(_ title: String, _ icon: String, _ selected: Bool, _ action: @escaping () -> Void) -> some View {
+    private func item(_ title: String, _ selected: Bool,_ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 3) {
                 if store.cyber {
-                    PixelShape(rows: title == "首页" ? Pixel.home : title == "明细" ? Pixel.list : title == "价格" ? Pixel.bars : title == "统计" ? Pixel.pie : Pixel.chat)
-                        .frame(width: 22, height: 22)
-                } else if selected && title == "首页" {
-                    Paw(size: 22, color: store.theme.accent)
+                    PixelShape(rows: title == "首页" ? Pixel.catFace : title == "统计" ? Pixel.yarn : title == "价格" ? Pixel.fish : Pixel.pawBook)
+                        .frame(width: 24, height: 24)
                 } else {
-                    Image(systemName: icon).font(.system(size: 20)).frame(height: 22)
+                    CatTabIcon(title: title, selected: selected)
                 }
-                Text(title).font(store.cyber ? Theme.pixel(12) : .system(size: 11, weight: selected ? .bold : .regular))
+                Text(LocalizedStringKey(title)).font(store.cyber ? Theme.pixel(12) : .system(size: 11, weight: selected ? .bold : .regular))
             }
             .foregroundStyle(selected ? store.theme.accent : store.theme.secondary)
             .frame(maxWidth: .infinity, minHeight: 44)

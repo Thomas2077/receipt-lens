@@ -8,6 +8,7 @@ struct HomeView: View {
     @State private var month = Date().startOfMonth
     @State private var editing: IncomeData?
     @State private var editLedger: Ledger?
+    @State private var editingBudget = false
 
     private var months: [Date] {
         var set = Set((0..<12).map { Date().addingMonths(-$0) })
@@ -41,7 +42,7 @@ struct HomeView: View {
                             Menu {
                                 ForEach(months, id: \.self) { m in Button(Fmt.yearMonth(m)) { month = m } }
                             } label: {
-                                Label("\(Fmt.yearMonth(month))\(isCurrent ? " · 本月" : "")", systemImage: "chevron.down")
+                                Label(isCurrent ? T("\(Fmt.yearMonth(month)) · 本月") : Fmt.yearMonth(month), systemImage: "chevron.down")
                                     .font(.caption).foregroundStyle(theme.secondary)
                             }
                         }
@@ -50,7 +51,7 @@ struct HomeView: View {
                 }
 
                 Card {
-                    Text(ledger.map { "\($0.name) · 总支出" } ?? "\(isCurrent ? "本月收支" : "\(Fmt.yearMonth(month))收支") · 支出")
+                    Text(ledger.map { T("\($0.name) · 总支出") } ?? (isCurrent ? T("本月收支 · 支出") : T("\(Fmt.yearMonth(month))收支 · 支出")))
                         .font(.caption).foregroundStyle(theme.secondary)
                     HStack {
                         Amount(value: total, size: 38)
@@ -77,15 +78,29 @@ struct HomeView: View {
                     if budget > 0 { PawBar(fraction: Double(total) / Double(max(1, budget)),
                            color: remaining < 0 ? theme.warning : theme.accent, height: 10, gradient: remaining >= 0)
                         .padding(.vertical, 6) }
-                    if budget > 0 { HStack {
-                        Text(ledger == nil ? "预算" : "总预算")
-                        Amount(value: budget, size: 12)
+                    HStack {
+                        // 铅笔提示预算随时能改：个人账本改每月预算，其他账本改总预算。
+                        Button {
+                            if let ledger { editLedger = ledger } else { editingBudget = true }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(budget > 0 ? (ledger == nil ? "预算" : "总预算") : (ledger == nil ? "设置预算" : "设置总预算"))
+                                if budget > 0 { Amount(value: budget, size: 12) }
+                                Image(systemName: "pencil").foregroundStyle(theme.accent)
+                            }
+                            .padding(.vertical, 4)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(ledger == nil ? "修改每月预算" : "修改总预算")
                         Spacer()
-                        Text(remaining >= 0 ? "还剩" : "超支")
-                            .foregroundStyle(remaining >= 0 ? theme.text : theme.warning)
-                        Amount(value: abs(remaining), size: 12, color: remaining >= 0 ? theme.text : theme.warning)
+                        if budget > 0 {
+                            Text(remaining >= 0 ? "还剩" : "超支")
+                                .foregroundStyle(remaining >= 0 ? theme.text : theme.warning)
+                            Amount(value: abs(remaining), size: 12, color: remaining >= 0 ? theme.text : theme.warning)
+                        }
                     }
-                    .font(.caption) }
+                    .font(.caption)
                     if let ledger {
                         Divider().overlay(theme.divider).padding(.vertical, 2)
                         Toggle(isOn: Binding(get: { ledger.includedInPersonal }, set: { on in
@@ -120,7 +135,7 @@ struct HomeView: View {
                             Button("新建账本", systemImage: "plus") { editLedger = Ledger() }
                         } label: {
                             HStack(spacing: 4) {
-                                Text(ledger?.name ?? "个人账本").lineLimit(1)
+                                Text(ledger?.name ?? T("个人账本")).lineLimit(1)
                                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
                             }
                             .font(.caption.weight(.semibold))
@@ -147,7 +162,7 @@ struct HomeView: View {
                             VStack(alignment: .trailing, spacing: 2) {
                                 HStack {
                                     SpriteIcon(category: group, size: 22)
-                                    Text(group).font(.system(size: 14)).frame(width: 64, alignment: .leading)
+                                    Text(verbatim: catName(group)).font(.system(size: 14)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 92, alignment: .leading)
                                     // 有预算的按预算算进度，没有的按最大的一类比。
                                     PawBar(fraction: limit > 0 ? min(1, Double(value) / Double(limit)) : Double(value) / Double(max(1, groups[0].value)),
                                            color: over ? theme.warning : theme.color(group))
@@ -216,22 +231,23 @@ struct HomeView: View {
         }
         .sheet(item: $editing) { IncomeEditor(income: $0) }
         .sheet(item: $editLedger) { LedgerEditor(ledger: $0) }
+        .sheet(isPresented: $editingBudget) { BudgetEditor() }
     }
 
-    private func stat(_ title: String, _ value: Int, _ color: Color) -> some View {
+    private func stat(_ title: LocalizedStringKey, _ value: Int, _ color: Color) -> some View {
         VStack(alignment: .leading) {
             Text(title).font(.caption).foregroundStyle(store.theme.secondary)
             Amount(value: value, size: 17, color: color)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    private func header(_ title: String, _ link: String, _ action: @escaping () -> Void) -> some View {
+    private func header(_ title: LocalizedStringKey, _ link: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
             SectionTitle(title)
             Button(link, action: action).font(.subheadline)
         }
     }
-    private func empty(_ text: String) -> some View {
+    private func empty(_ text: LocalizedStringKey) -> some View {
         Text(text).font(.subheadline).foregroundStyle(store.theme.secondary)
     }
 }

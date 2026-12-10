@@ -2,7 +2,8 @@ import Foundation
 
 struct CurrencyInfo {
     let code: String
-    let name: String
+    /// 按当前界面语言写出的币种名（日元 / Japanese Yen / 日本円）。
+    var name: String { Lang.current.locale.localizedString(forCurrencyCode: code) ?? code }
     let symbol: String
     let decimals: Int
     let budget: Int
@@ -11,18 +12,18 @@ struct CurrencyInfo {
 
 enum Money {
     static let all: [CurrencyInfo] = [
-        .init(code: "JPY", name: "日元", symbol: "¥", decimals: 0, budget: 60000),
-        .init(code: "CNY", name: "人民币", symbol: "¥", decimals: 2, budget: 3000),
-        .init(code: "USD", name: "美元", symbol: "$", decimals: 2, budget: 400),
-        .init(code: "EUR", name: "欧元", symbol: "€", decimals: 2, budget: 400),
-        .init(code: "GBP", name: "英镑", symbol: "£", decimals: 2, budget: 300),
-        .init(code: "HKD", name: "港币", symbol: "HK$", decimals: 2, budget: 3000),
-        .init(code: "KRW", name: "韩元", symbol: "₩", decimals: 0, budget: 500000),
-        .init(code: "SGD", name: "新加坡元", symbol: "S$", decimals: 2, budget: 500),
-        .init(code: "AUD", name: "澳元", symbol: "A$", decimals: 2, budget: 600),
-        .init(code: "CAD", name: "加元", symbol: "C$", decimals: 2, budget: 500),
-        .init(code: "CHF", name: "瑞士法郎", symbol: "CHF ", decimals: 2, budget: 400),
-        .init(code: "THB", name: "泰铢", symbol: "฿", decimals: 2, budget: 12000),
+        .init(code: "JPY", symbol: "¥", decimals: 0, budget: 60000),
+        .init(code: "CNY", symbol: "¥", decimals: 2, budget: 3000),
+        .init(code: "USD", symbol: "$", decimals: 2, budget: 400),
+        .init(code: "EUR", symbol: "€", decimals: 2, budget: 400),
+        .init(code: "GBP", symbol: "£", decimals: 2, budget: 300),
+        .init(code: "HKD", symbol: "HK$", decimals: 2, budget: 3000),
+        .init(code: "KRW", symbol: "₩", decimals: 0, budget: 500000),
+        .init(code: "SGD", symbol: "S$", decimals: 2, budget: 500),
+        .init(code: "AUD", symbol: "A$", decimals: 2, budget: 600),
+        .init(code: "CAD", symbol: "C$", decimals: 2, budget: 500),
+        .init(code: "CHF", symbol: "CHF ", decimals: 2, budget: 400),
+        .init(code: "THB", symbol: "฿", decimals: 2, budget: 12000),
     ]
 
     /// 记账货币，由设置同步。
@@ -76,6 +77,10 @@ enum Money {
     static func compact(_ value: Int) -> String {
         let n = abs(major(value)).rounded()
         if n < 10000 { return Int(n).formatted() }
+        if Lang.current.resolved == .en {
+            let k = n / 1000
+            return (k < 100 ? String(format: "%.1f", k) : String(Int(k.rounded()))) + "K"
+        }
         let wan = n / 10000
         return (wan < 100 ? String(format: "%.1f", wan) : String(Int(wan.rounded()))) + "万"
     }
@@ -89,18 +94,26 @@ func percent(_ rate: Double) -> String {
 enum Fmt {
     private static func make(_ pattern: String) -> DateFormatter {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "zh_CN")
+        f.locale = Lang.current.locale
         f.calendar = Calendar(identifier: .gregorian)
         f.dateFormat = pattern
+        return f
+    }
+    /// 按当前语言的习惯排列（中文 12月、英文 Dec、日文 12月）。
+    private static func localized(_ template: String) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Lang.current.locale
+        f.calendar = Calendar(identifier: .gregorian)
+        f.setLocalizedDateFormatFromTemplate(template)
         return f
     }
     static func monthDay(_ d: Date) -> String { make("MM/dd").string(from: d) }
     static func full(_ d: Date) -> String { make("yyyy/MM/dd HH:mm").string(from: d) }
     static func fullSec(_ d: Date) -> String { make("yyyy/MM/dd HH:mm:ss").string(from: d) }
     static func day(_ d: Date) -> String { make("yyyy-MM-dd").string(from: d) }
-    static func yearMonth(_ d: Date) -> String { make("yyyy年M月").string(from: d) }
-    static func month(_ d: Date) -> String { make("M月").string(from: d) }
-    static func dayHeader(_ d: Date) -> String { make("M月d日 EEEE").string(from: d) }
+    static func yearMonth(_ d: Date) -> String { localized("yMMMM").string(from: d) }
+    static func month(_ d: Date) -> String { localized("MMM").string(from: d) }
+    static func dayHeader(_ d: Date) -> String { localized("MMMdEEEE").string(from: d) }
 
     /// 读「2026-12-01 18:42:05」这类写法；没有时间按中午。
     static func parse(_ s: String) -> Date? {
@@ -154,7 +167,8 @@ enum Rates {
 
 struct AppError: LocalizedError {
     let message: String
-    init(_ message: String) { self.message = message }
+    /// 写中文字面量就行，会按当前界面语言翻译。
+    init(_ message: LocalizedStringResource) { self.message = T(message) }
     var errorDescription: String? { message }
 }
 

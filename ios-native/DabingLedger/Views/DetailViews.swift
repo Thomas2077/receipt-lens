@@ -122,7 +122,12 @@ struct DuplicatesView: View {
     }
 }
 
-private let weekdays = ["日", "一", "二", "三", "四", "五", "六"]
+/// 周日在前，按当前语言写（日 / Sun / 日）。
+private var weekdays: [String] {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.locale = Lang.current.locale
+    return calendar.veryShortStandaloneWeekdaySymbols
+}
 
 /// 月历：每天花了多少，点一天看明细。放在统计的「月度分类」里，月份跟着统计页走。
 struct CalendarGrid: View {
@@ -164,7 +169,7 @@ struct CalendarGrid: View {
                         ForEach(total.incomes) { i in
                             Button { editing = i } label: {
                                 HStack {
-                                    Text("\(i.category) \(i.note)")
+                                    Text("\(catName(i.category)) \(i.note)")
                                     Spacer()
                                     Amount(value: i.amount, color: theme.income)
                                 }

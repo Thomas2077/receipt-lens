@@ -60,7 +60,7 @@ struct Chips: View {
                 Button { tap(option) } label: {
                     HStack(spacing: 6) {
                         if let name = icons?(option) { SpriteIcon(category: name, size: 20) }
-                        Text(option)
+                        Text(verbatim: catName(option))
                     }
                 }
                     .font(.system(size: 14))
@@ -84,8 +84,8 @@ struct CategoryChips: View {
     @State private var name = ""
     /// 分类存在 UserDefaults 里，改完靠它让这里重新读。
     @State private var version = 0
-    private static let plus = "＋ 添加"
-    private static let manage = "管理"
+    private static var plus: String { T("＋ 添加") }
+    private static var manage: String { T("管理") }
 
     var body: some View {
         let hidden = CustomCategories.hidden
@@ -275,10 +275,10 @@ struct ReceiptRow: View {
                     if receipt.needsReview { Tag(text: "待确认") }
                     // 个人账本里混着旅行等账本的小票时，标出它属于哪本。
                     if store.currentLedger == nil, let name = store.ledgers.first(where: { $0.id == receipt.ledger })?.name {
-                        Tag(text: name)
+                        Tag(text: LocalizedStringKey(catName(name)))
                     }
                 }
-                Text("\(receipt.items.first.map { "\($0.translatedName) 等 " } ?? "")\(receipt.count) 件")
+                Text(receipt.items.first.map { T("\($0.shownName) 等 \(receipt.count) 件") } ?? T("\(receipt.count) 件"))
                     .font(.caption)
                     .foregroundStyle(store.theme.secondary)
                     .lineLimit(1)
@@ -297,7 +297,8 @@ struct ItemLine: View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.originalName + (item.quantity > 1 ? " ×\(item.quantity)" : "")).lineLimit(1)
-                Text("\(item.translatedName) · \(item.isUncertain ? "不确定，点击修改" : item.category)")
+                // 日文界面第一行已经是原名，不再重复。
+                Text((Lang.current.resolved == .ja ? "" : "\(item.shownName) · ") + (item.isUncertain ? T("不确定，点击修改") : catName(item.category)))
                     .font(.caption)
                     .foregroundStyle(item.isUncertain ? store.theme.warning : store.theme.secondary)
                     .lineLimit(1)
