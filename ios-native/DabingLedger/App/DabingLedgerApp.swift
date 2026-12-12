@@ -2,24 +2,80 @@ import SwiftData
 import SwiftUI
 
 @main struct DabingLedgerApp: App {
-    @State private var store: Store
+    @State private var store: Store?
+    @State private var startupError: String?
 
     init() {
         Theme.registerFonts()
-        // 打不开数据库时宁可停下，也不要悄悄用空库覆盖。
-        let container = try! ModelContainer(for: ReceiptRecord.self, IncomeRecord.self, IgnoredPair.self)
-        _store = State(initialValue: Store(container: container))
+        // 打不开数据库时停在恢复提示页，也不要悄悄用空库覆盖。
+        do {
+            let container = try ModelContainer(for: ReceiptRecord.self, IncomeRecord.self, IgnoredPair.self)
+            _store = State(initialValue: Store(container: container))
+            _startupError = State(initialValue: nil)
+        } catch {
+            _store = State(initialValue: nil)
+            _startupError = State(initialValue: error.localizedDescription)
+        }
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(store)
-                .environment(Inbox.shared)
-                .environment(\.locale, store.language.locale)
-                .tint(store.theme.accent)
-                .preferredColorScheme(store.cyber ? .dark : .light)
+            if let store {
+                RootView()
+                    .environment(store)
+                    .environment(Inbox.shared)
+                    .environment(\.locale, store.language.locale)
+                    .tint(store.theme.accent)
+                    .preferredColorScheme(store.cyber ? .dark : .light)
+            } else {
+                DatabaseErrorView(detail: startupError) {
+                    do {
+                        let container = try ModelContainer(for: ReceiptRecord.self, IncomeRecord.self, IgnoredPair.self)
+                        store = Store(container: container)
+                        startupError = nil
+                    } catch {
+                        startupError = error.localizedDescription
+                    }
+                }
+                .environment(\.locale, Lang.current.locale)
+            }
         }
+    }
+}
+
+private struct DatabaseErrorView: View {
+    let detail: String?
+    let retry: () -> Void
+
+    var body: some View {
+        let cyber = UserDefaults.standard.bool(forKey: "cyber")
+        let theme: Theme = cyber ? .cyber : .normal
+        VStack(spacing: 16) {
+            Image(systemName: "externaldrive.badge.exclamationmark")
+                .font(.system(size: 44))
+                .foregroundStyle(theme.warning)
+            Text("账本暂时打不开")
+                .font(.title3.bold())
+            Text("可能是手机存储空间不足。为保护已有账目，App 没有新建空账本；原有的自动备份仍在「文件」App →「大饼记账」→「自动备份」里。清理空间后点重试。")
+                .font(.subheadline)
+                .foregroundStyle(theme.secondary)
+                .multilineTextAlignment(.center)
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(theme.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            Button("重试", action: retry)
+                .buttonStyle(.borderedProminent)
+                .tint(theme.accent)
+                .padding(.top, 8)
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(theme.text)
+        .background(theme.background.ignoresSafeArea())
+        .preferredColorScheme(cyber ? .dark : .light)
     }
 }
 

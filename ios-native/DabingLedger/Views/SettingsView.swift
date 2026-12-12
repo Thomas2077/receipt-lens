@@ -130,10 +130,11 @@ struct SettingsView: View {
     }
 
     /// 用那个风格自己的颜色和字体画一张小预览。
-    private func themeOption(cyber: Bool, name: LocalizedStringKey, desc: LocalizedStringKey) -> some View {
+    private func themeOption(cyber: Bool, name: String, desc: LocalizedStringKey) -> some View {
         let t = cyber ? Theme.cyber : Theme.normal
         let active = store.cyber == cyber
         let current = store.theme
+        let localizedName = T(LocalizedStringResource(String.LocalizationValue(name)))
         return Button { store.cyber = cyber } label: {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -159,7 +160,7 @@ struct SettingsView: View {
                 }
                 .padding(8)
                 .background(t.background, in: .rect(cornerRadius: 10))
-                Label(name, systemImage: active ? "checkmark.circle.fill" : "circle")
+                Label(LocalizedStringKey(name), systemImage: active ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 15, weight: .semibold))
                 Text(desc).font(.system(size: 12)).foregroundStyle(current.secondary)
             }
@@ -170,7 +171,7 @@ struct SettingsView: View {
             .shadow(color: active && current.dark ? current.accent.opacity(0.7) : .clear, radius: 6)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(name)风格")
+        .accessibilityLabel(T("\(localizedName)风格"))
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
